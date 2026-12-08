@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(smp_native)
 
-add_library(smp_native SHARED native_bridge.cpp runtime_loader.cpp runtime_launch.cpp)
+add_library(smp_native SHARED native_bridge.cpp runtime_loader.cpp runtime_launch.cpp runtime_ipc_protocol.cpp)
 
 find_library(log-lib log)
 find_library(vulkan-lib vulkan)

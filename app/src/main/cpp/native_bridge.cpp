@@ -25,6 +25,7 @@ Java_com_lixmodz_supermarioparty_MainActivity_nativeArchitecture(
 }
 
 
+#define VK_USE_PLATFORM_ANDROID_KHR
 #include <vulkan/vulkan.h>
 #include <sstream>
 #include <vector>

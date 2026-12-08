@@ -4,4 +4,5 @@ project(smp_native)
 add_library(smp_native SHARED native_bridge.cpp)
 
 find_library(log-lib log)
-target_link_libraries(smp_native ${log-lib})
+find_library(vulkan-lib vulkan)
+target_link_libraries(smp_native ${log-lib} ${vulkan-lib})

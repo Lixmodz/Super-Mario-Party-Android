@@ -3,11 +3,19 @@
 #include <dlfcn.h>
 #include <cstdio>
 #include <cstring>
+#include <mutex>
 #include "runtime_backend.h"
 
 namespace {
 using GetApiFn = const SmpRuntimeApiV1* (*)();
-jstring message(JNIEnv* env, const char* value) { return env->NewStringUTF(value); }
+std::mutex runtimeMutex;
+void* activeHandle = nullptr;
+const SmpRuntimeApiV1* activeApi = nullptr;
+
+jstring message(JNIEnv* env, const char* value) {
+    return env->NewStringUTF(value);
+}
+
 const SmpRuntimeApiV1* resolveApi(void* handle) {
     auto getApi = reinterpret_cast<GetApiFn>(dlsym(handle, "smp_runtime_get_api_v1"));
     if (!getApi) return nullptr;
@@ -29,33 +37,47 @@ Java_com_lixmodz_supermariaparty_MainActivity_nativeRuntimeLaunch(
         env->ReleaseStringUTFChars(uriValue, uri);
         return message(env, "Only Android content document URIs are accepted.");
     }
-    void* handle = dlopen("libsmpswitch_runtime.so", RTLD_NOW | RTLD_LOCAL);
-    if (!handle) {
-        env->ReleaseStringUTFChars(uriValue, uri);
-        return message(env, "Built-in Switch core is not bundled. External emulator handoff is disabled. Game launch unavailable.");
+
+    std::lock_guard<std::mutex> lock(runtimeMutex);
+    if (!activeHandle) {
+        activeHandle = dlopen("libsmpswitch_runtime.so", RTLD_NOW | RTLD_LOCAL);
+        if (!activeHandle) {
+            env->ReleaseStringUTFChars(uriValue, uri);
+            return message(env, "Built-in Switch core is not bundled. External emulator handoff is disabled. Game launch unavailable.");
+        }
+        activeApi = resolveApi(activeHandle);
+        if (!activeApi) {
+            dlclose(activeHandle);
+            activeHandle = nullptr;
+            env->ReleaseStringUTFChars(uriValue, uri);
+            return message(env, "Bundled runtime failed ABI validation. Launch stopped.");
+        }
     }
-    const auto* api = resolveApi(handle);
-    if (!api) {
-        dlclose(handle);
-        env->ReleaseStringUTFChars(uriValue, uri);
-        return message(env, "Bundled runtime failed ABI validation. Launch stopped.");
-    }
+
     ANativeWindow* window = ANativeWindow_fromSurface(env, surfaceValue);
     if (!window) {
-        dlclose(handle);
         env->ReleaseStringUTFChars(uriValue, uri);
         return message(env, "Could not acquire Android native render window.");
     }
+
     SmpRuntimeLaunchRequestV1 request{};
     request.struct_size = sizeof(request);
     request.content_uri = uri;
     request.android_surface = window;
     request.flags = 0;
-    const std::int32_t result = api->launch(&request);
+    const std::int32_t result = activeApi->launch(&request);
     char report[512]{};
-    std::snprintf(report, sizeof(report), "Native backend: %s\nLaunch callback result: %d", api->backend_name(), result);
+    std::snprintf(report, sizeof(report), "Native backend: %s\nLaunch callback result: %d\nBackend remains loaded for the activity lifetime.",
+                  activeApi->backend_name(), result);
     ANativeWindow_release(window);
-    dlclose(handle);
     env->ReleaseStringUTFChars(uriValue, uri);
     return message(env, report);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_lixmodz_supermariaparty_MainActivity_nativeRuntimeStop(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> lock(runtimeMutex);
+    if (activeApi) activeApi->request_stop();
+    // Keep the library loaded until process exit: an asynchronous backend may
+    // still be unwinding worker threads after request_stop() returns.
 }

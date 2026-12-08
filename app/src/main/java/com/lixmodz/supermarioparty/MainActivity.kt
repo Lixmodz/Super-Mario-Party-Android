@@ -117,7 +117,8 @@ class MainActivity : Activity() {
                 renderStatusView.text = nativeRenderFrame(holder.surface)
             }
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-                renderStatusView.text = "Render surface: ${width} × ${height}px"
+                renderStatusView.text = renderStatusView.text.toString() +
+                    "\\nSurface dimensions: ${width} × ${height}px"
             }
             override fun surfaceDestroyed(holder: SurfaceHolder) {
                 renderStatusView.text = "Render surface released."

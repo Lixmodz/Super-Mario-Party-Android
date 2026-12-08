@@ -17,8 +17,8 @@ enum SmpRuntimeResult : std::int32_t {
 
 struct SmpRuntimeLaunchRequestV1 {
     std::uint32_t struct_size;
-    const char* content_uri;  // Android-granted document URI; no filesystem assumption.
-    void* android_surface;    // Borrowed native surface bridge, owned by caller.
+    const char* content_uri;  // Borrowed only for the launch call; async backends must copy it before returning.
+    void* android_surface;    // Borrowed only for the launch call; async backends must acquire their own ANativeWindow ref.
     std::uint32_t flags;
 };
 

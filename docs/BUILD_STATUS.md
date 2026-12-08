@@ -33,3 +33,7 @@ Public profile data reports Bezel Engine 1.55 and NVN, with a large shader workl
 - Playable Mario Party Superstars build.
 
 A successful APK build proves only that the Android application compiles.
+
+## Latest build verification
+
+The title-profile UI and launcher label have been retargeted to Mario Party Superstars. The consolidated CI build for this commit is the final verification for Milestone 5.

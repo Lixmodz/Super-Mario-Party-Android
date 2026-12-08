@@ -234,15 +234,42 @@ class MainActivity : Activity() {
             gameRuntimeStatusView.text = "Select an NSP first."
             return
         }
-        gameRuntimeStatusView.text = nativeRuntimeStatus()
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Runtime not ready")
-            .setMessage(
-                "The NSP was selected, but this app currently has no Nintendo Switch CPU/runtime or NVN graphics translation backend. " +
-                    "The JUGAR button is enabled to confirm the game selection flow only; it cannot start Mario Party Superstars yet."
+
+        val uriText = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getString(KEY_NSP_URI, null)
+        if (uriText.isNullOrBlank()) {
+            gameRuntimeStatusView.text = "The selected NSP URI is unavailable. Select the file again."
+            return
+        }
+
+        // Stage 11 bridge: delegate the granted document URI to the installed Lemon
+        // Android runtime. The emulator remains a separate app; no core is bundled here.
+        val runtimeIntent = Intent(Intent.ACTION_VIEW).apply {
+            setClassName(
+                "dev.lemon.lemon_emulator",
+                "dev.lemon.lemon_emu.activities.EmulationActivity"
             )
-            .setPositiveButton("OK", null)
-            .show()
+            setDataAndType(Uri.parse(uriText), "application/octet-stream")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+
+        try {
+            startActivity(runtimeIntent)
+            gameRuntimeStatusView.text =
+                "NSP handoff sent to Lemon runtime. Check the emulator screen for its load result."
+        } catch (_: android.content.ActivityNotFoundException) {
+            gameRuntimeStatusView.text = "Lemon runtime is not installed."
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Runtime not installed")
+                .setMessage(
+                    "This launcher does not contain the emulator core yet. Install the compatible Lemon Android app separately, then press JUGAR again. " +
+                        "The NSP is shared using Android's temporary read-only document permission."
+                )
+                .setPositiveButton("OK", null)
+                .show()
+        } catch (e: SecurityException) {
+            gameRuntimeStatusView.text = "Android did not grant access to the selected NSP: ${e.message}"
+        }
     }
 
     private fun openDriverPicker(zip: Boolean) {

@@ -52,7 +52,7 @@ Java_com_lixmodz_supermarioparty_MainActivity_nativeRuntimeStatus(
     char report[1024] = {};
     std::snprintf(report, sizeof(report),
         "Runtime loader: backend discovered.\nBackend: %s\nProbe result: %d\n%s\n"
-        "Launch remains disabled until the Android surface and document-URI lifecycle are connected.",
+        "Android surface and document-URI bridge: connected. Game execution still requires a compatible Switch core.",
         api->backend_name(), result, detail[0] ? detail : "No additional probe details.");
     dlclose(handle);
     return status(env, report);

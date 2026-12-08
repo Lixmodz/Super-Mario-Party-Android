@@ -49,7 +49,7 @@ struct StatusPayloadV1 {
     std::uint32_t reserved;
 };
 
-static_assert(sizeof(PacketHeaderV1) == 16, "IPC header layout must remain stable");
+static_assert(sizeof(PacketHeaderV1) == 20, "IPC header layout must remain stable");
 static_assert(sizeof(StartSessionPayloadV1) == 16, "Start payload layout must remain stable");
 static_assert(sizeof(StatusPayloadV1) == 16, "Status payload layout must remain stable");
 

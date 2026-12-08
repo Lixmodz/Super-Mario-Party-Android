@@ -1,37 +1,30 @@
-# Runtime integration — Stage 11
+# Runtime integration — single-APK path
 
-## Selected runtime candidate
+## Previous experiment
 
-The project has selected **Lemon Android** as the first external runtime target for an Adreno-based phone. Lemon is an Android-only Nintendo Switch emulator built around the yuzu-family open-source core. Its Android manifest exports `EmulationActivity` and accepts `ACTION_VIEW` with a `content://` URI and MIME type `application/octet-stream`. Its emulation screen reads the incoming document URI and resolves it as a game file.
+An earlier launcher revision attempted to delegate game execution to a separately installed Lemon app. That approach did not meet the project's single-APK requirement and is superseded. The old native ABI and IPC files remain experimental scaffolding and are not the active engine interface.
 
-Upstream repository: https://github.com/Ghael-V/Lemon-Project  
-Pinned audit commit: `a9e96c26d28068424e07e76743700218553f0d9e`  
-Declared license: GPL-3.0-or-later.
+## Current engine integration
 
-## Stage 11 implementation in this launcher
+The project now builds the Android source of Lemon 1.7.1 directly into the application package.
 
-The JUGAR action now attempts a documented Android activity handoff to:
+- Upstream: https://github.com/Ghael-V/Lemon-Project
+- Pinned commit: a9e96c26d28068424e07e76743700218553f0d9e
+- License: GPL-3.0-or-later
+- Native library: liblemon-android.so
+- JNI entry points and Android emulation lifecycle: retained from the pinned upstream source
+- App ID: com.lixmodz.supermariaparty
 
-- Package: `dev.lemon.lemon_emulator`
-- Activity: `dev.lemon.lemon_emu.activities.EmulationActivity`
-- Action: `android.intent.action.VIEW`
-- Data: the user's previously selected Android document URI
-- MIME: `application/octet-stream`
-- Permission: temporary read-only URI grant
+The project-owned IntegratedLauncherActivity selects a user-provided NSP/XCI document through Android's Storage Access Framework and starts the emulator activity explicitly within the same package. The app's in-built library/settings activity remains available for engine setup.
 
-The launcher does not copy the NSP into its own storage and does not attempt to decrypt or transform game content. If Lemon is absent, the app reports that the runtime is not installed. A successful Android activity handoff only confirms that the external app opened; the emulator itself must report whether it accepted and loaded the game.
+## Build workflow
 
-## Important boundary
+.github/workflows/build-lemon-runtime.yml fetches the pinned source and submodules, applies the launcher overlay, builds the ARM64 Release variant, checks that the native engine library is packaged, and uploads a single integrated APK.
 
-This is **external runtime delegation**, not an embedded Lemon core. The current launcher APK still does not contain Lemon's CPU, HLE services, NVN renderer, audio, or input implementation. The separate Lemon APK must be installed by the user. The upstream project is GPL-3.0-or-later; merging its source into this app or redistributing a combined APK would require a complete license and corresponding-source compliance review.
+## Status
 
-## Stage 12 — fixed-name native backend discovery\n\nThe launcher now compiles a native loader that searches only for the app-bundled `libsmpswitch_runtime.so`, resolves `smp_runtime_get_api_v1`, and checks the ABI version, structure size, and required callbacks before calling the backend probe. It deliberately does not execute arbitrary `.so` files imported through the driver picker. This does not bundle an emulator core and does not enable game launch.\n\n## Next integration gates
+The source integration and workflow have been committed. CI and physical-device validation are still pending. Do not describe the engine as playable in this APK until the build passes and the integrated app is tested with the user's own content.
 
-1. Verify the external handoff on a physical Android device with Lemon installed.
-2. Record the emulator's actual NSP acceptance/error result.
-3. Decide whether to keep the separate-runtime architecture or undertake a full GPL-compliant source merge.
-4. Only claim in-app execution if the emulator core is actually built into this APK and tested end-to-end.
+## Legal/content boundary
 
-## Content and protection boundary
-
-This project does not bundle game files, keys, firmware, or instructions for bypassing content protection. It only passes the user's selected document URI to the separate runtime.
+The upstream engine is GPL-3.0-or-later. Preserve upstream license notices and make corresponding source available for distributed binaries. No game files, encryption keys, firmware or protected content are included.

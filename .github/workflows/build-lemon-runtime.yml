@@ -1,0 +1,99 @@
+name: Build Lemon Android Runtime
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lemon-runtime-build
+  cancel-in-progress: false
+
+jobs:
+  build-lemon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      NDK_VERSION: "28.2.13676358"
+      CMAKE_VERSION: "3.31.6"
+      LEMON_DIR: lemon-src
+
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
+            /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/emulator \
+            /usr/local/lib/android/sdk/system-images "$AGENT_TOOLSDIRECTORY" || true
+          df -h /
+
+      - name: Checkout Lemon source (recursive)
+        run: |
+          git clone --recursive --depth 1 https://github.com/Ghael-V/Lemon-Project.git "$LEMON_DIR"
+          cd "$LEMON_DIR"
+          git submodule status
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
+
+      - name: Install Android SDK components and host tools
+        run: |
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          SDK_MANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDK_MANAGER" --licenses > /dev/null
+          "$SDK_MANAGER" \
+            "platforms;android-36" \
+            "ndk;${NDK_VERSION}" \
+            "cmake;${CMAKE_VERSION}"
+          sudo apt-get update
+          sudo apt-get install -y glslang-tools ccache
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: lemon-gradle-${{ runner.os }}-${{ hashFiles('lemon-src/src/android/**/*.gradle*', 'lemon-src/src/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            lemon-gradle-${{ runner.os }}-
+
+      - name: Cache Lemon dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            lemon-src/.cache/cpm
+            ~/.cache/ccache
+          key: lemon-native-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            lemon-native-${{ runner.os }}-
+
+      - name: Build official Lemon Android runtime
+        working-directory: lemon-src
+        run: |
+          chmod +x .ci/android/build.sh
+          export CCACHE=true
+          export CCACHE_DIR="$HOME/.cache/ccache"
+          ccache --max-size=5G
+          .ci/android/build.sh -t standard -b Release
+          ccache --show-stats
+          test -n "$(find artifacts -maxdepth 1 -type f -name '*.apk' -print -quit)"
+
+      - name: Upload Lemon runtime APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lemon-android-runtime-arm64
+          path: lemon-src/artifacts/*.apk
+          if-no-files-found: error
+          retention-days: 14

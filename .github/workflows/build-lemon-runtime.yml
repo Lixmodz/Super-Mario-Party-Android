@@ -1,9 +1,10 @@
-name: Build Lemon Android Runtime
+name: Build single-APK emulator
 
 on:
   push:
     branches: [ main ]
     paths:
+      - 'integration/lemon/**'
       - '.github/workflows/build-lemon-runtime.yml'
   workflow_dispatch:
 
@@ -11,31 +12,45 @@ permissions:
   contents: read
 
 concurrency:
-  group: lemon-runtime-build
+  group: integrated-emulator-build
   cancel-in-progress: false
 
 jobs:
-  build-lemon:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
+  build-integrated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
     env:
+      LEMON_COMMIT: a9e96c26d28068424e07e76743700218553f0d9e
+      LEMON_DIR: lemon-src
       NDK_VERSION: "28.2.13676358"
       CMAKE_VERSION: "3.31.6"
-      LEMON_DIR: lemon-src
 
     steps:
+      - name: Checkout launcher project
+        uses: actions/checkout@v4
+
       - name: Free disk space
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup \
-            /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/emulator \
-            /usr/local/lib/android/sdk/system-images "$AGENT_TOOLSDIRECTORY" || true
+            /usr/local/lib/android/sdk/emulator /usr/local/lib/android/sdk/system-images "$AGENT_TOOLSDIRECTORY" || true
           df -h /
 
-      - name: Checkout Lemon source (recursive)
+      - name: Fetch pinned Lemon source and submodules
         run: |
-          git clone --recursive --depth 1 https://github.com/Ghael-V/Lemon-Project.git "$LEMON_DIR"
-          cd "$LEMON_DIR"
-          git submodule status
+          mkdir "$LEMON_DIR"
+          git -C "$LEMON_DIR" init
+          git -C "$LEMON_DIR" remote add origin https://github.com/Ghael-V/Lemon-Project.git
+          git -C "$LEMON_DIR" fetch --depth 1 origin "$LEMON_COMMIT"
+          git -C "$LEMON_DIR" checkout --detach FETCH_HEAD
+          git -C "$LEMON_DIR" submodule update --init --recursive --depth 1
+          test "$(git -C "$LEMON_DIR" rev-parse HEAD)" = "$LEMON_COMMIT"
+          git -C "$LEMON_DIR" submodule status
+
+      - name: Apply single-APK launcher integration
+        run: |
+          python3 integration/lemon/apply_overlay.py
+          test -f "$LEMON_DIR/src/android/app/src/main/java/dev/lemon/lemon_emu/launcher/IntegratedLauncherActivity.kt"
+          grep -q 'applicationId = "com.lixmodz.supermariaparty"' "$LEMON_DIR/src/android/app/build.gradle.kts"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -69,21 +84,21 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: lemon-gradle-${{ runner.os }}-${{ hashFiles('lemon-src/src/android/**/*.gradle*', 'lemon-src/src/android/gradle/wrapper/gradle-wrapper.properties') }}
+          key: integrated-gradle-${{ runner.os }}-${{ env.LEMON_COMMIT }}
           restore-keys: |
-            lemon-gradle-${{ runner.os }}-
+            integrated-gradle-${{ runner.os }}-
 
-      - name: Cache Lemon dependencies
+      - name: Cache Lemon native dependencies
         uses: actions/cache@v4
         with:
           path: |
             lemon-src/.cache/cpm
             ~/.cache/ccache
-          key: lemon-native-${{ runner.os }}-${{ github.sha }}
+          key: integrated-native-${{ runner.os }}-${{ env.LEMON_COMMIT }}
           restore-keys: |
-            lemon-native-${{ runner.os }}-
+            integrated-native-${{ runner.os }}-
 
-      - name: Build official Lemon Android runtime
+      - name: Build integrated single APK
         working-directory: lemon-src
         run: |
           chmod +x .ci/android/build.sh
@@ -91,13 +106,15 @@ jobs:
           export CCACHE_DIR="$HOME/.cache/ccache"
           ccache --max-size=5G
           .ci/android/build.sh -t standard -b Release
-          ccache --show-stats
-          test -n "$(find artifacts -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -s artifacts/app-mainline-release.apk
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cp artifacts/app-mainline-release.apk "$GITHUB_WORKSPACE/output/super-mario-party-android-integrated.apk"
+          unzip -l "$GITHUB_WORKSPACE/output/super-mario-party-android-integrated.apk" | grep -E 'lib/arm64-v8a/liblemon-android.so'
 
-      - name: Upload Lemon runtime APK
+      - name: Upload integrated APK
         uses: actions/upload-artifact@v4
         with:
-          name: lemon-android-runtime-arm64
-          path: lemon-src/artifacts/*.apk
+          name: super-mario-party-android-integrated
+          path: output/super-mario-party-android-integrated.apk
           if-no-files-found: error
           retention-days: 14

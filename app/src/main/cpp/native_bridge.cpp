@@ -581,7 +581,7 @@ Java_com_lixmodz_supermarioparty_MainActivity_nativeRenderFrame(
 // is integrated. It does not load arbitrary shared libraries or execute ROMs.
 extern "C"
 JNIEXPORT jstring JNICALL
-Java_com_lixmodz_supermarioparty_MainActivity_nativeRuntimeStatus(
+Java_com_lixmodz_supermarioparty_MainActivity_nativeRuntimeStatusLegacy(
         JNIEnv* env, jobject /* this */) {
     return env->NewStringUTF(
         "Runtime ABI contract: v1 (interface groundwork compiled)."

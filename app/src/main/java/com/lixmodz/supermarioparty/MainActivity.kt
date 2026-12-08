@@ -18,6 +18,9 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.io.FileInputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 
 class MainActivity : Activity() {
     private external fun nativeStatus(): String
@@ -28,6 +31,7 @@ class MainActivity : Activity() {
     private lateinit var selectedNspView: TextView
     private lateinit var reportView: TextView
     private lateinit var renderStatusView: TextView
+    private lateinit var nspAnalysisView: TextView
 
     companion object {
         private const val REQUEST_OPEN_NSP = 4101
@@ -76,6 +80,18 @@ class MainActivity : Activity() {
             text = savedNspDescription()
         }
         content.addView(selectedNspView)
+
+        content.addView(Button(this).apply {
+            text = "Analyze NSP package structure"
+            setOnClickListener { analyzeSelectedNsp() }
+        })
+        nspAnalysisView = TextView(this).apply {
+            textSize = 13f
+            text = "NSP package contents have not been analyzed."
+            setPadding(0, 8, 0, 16)
+            setTextIsSelectable(true)
+        }
+        content.addView(nspAnalysisView)
 
         content.addView(TextView(this).apply {
             textSize = 13f
@@ -188,6 +204,89 @@ class MainActivity : Activity() {
         selectedNspView.text = formatNspDescription(name, size)
         refreshReport()
         android.widget.Toast.makeText(this, "NSP document selected.", android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    private fun readAt(channel: java.nio.channels.FileChannel, offset: Long, length: Int): ByteArray {
+        require(offset >= 0 && length >= 0 && offset <= channel.size() && length.toLong() <= channel.size() - offset) {
+            "Requested package data is outside the file."
+        }
+        val buffer = ByteBuffer.allocate(length)
+        channel.position(offset)
+        while (buffer.hasRemaining()) {
+            if (channel.read(buffer) < 0) throw IllegalArgumentException("Unexpected end of NSP file.")
+        }
+        return buffer.array()
+    }
+
+    private fun analyzeSelectedNsp() {
+        val uriText = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(KEY_NSP_URI, null)
+        if (uriText.isNullOrBlank()) {
+            nspAnalysisView.text = "Select an NSP first."
+            return
+        }
+        nspAnalysisView.text = "Reading NSP package table…"
+        Thread {
+            val result = try {
+                val uri = Uri.parse(uriText)
+                val pfd = contentResolver.openFileDescriptor(uri, "r")
+                    ?: throw IllegalArgumentException("Android could not open the selected document.")
+                pfd.use { descriptor ->
+                    FileInputStream(descriptor.fileDescriptor).channel.use { channel ->
+                        val fileSize = channel.size()
+                        require(fileSize >= 16L) { "File is too small to contain a PFS0 header." }
+                        val header = ByteBuffer.wrap(readAt(channel, 0L, 16)).order(ByteOrder.LITTLE_ENDIAN)
+                        val magic = ByteArray(4)
+                        header.get(magic)
+                        require(String(magic, Charsets.US_ASCII) == "PFS0") {
+                            "The selected file does not start with a standard PFS0 package header."
+                        }
+                        val count = header.int.toLong() and 0xffffffffL
+                        val stringSize = header.int.toLong() and 0xffffffffL
+                        header.int // reserved
+                        require(count in 1..100000L) { "Unreasonable PFS0 entry count: $count" }
+                        require(stringSize in 1..(64L * 1024L * 1024L)) { "Invalid PFS0 string table size." }
+                        val entriesBytes = count * 0x18L
+                        val dataStart = 16L + entriesBytes + stringSize
+                        require(dataStart >= 16L && dataStart <= fileSize) { "PFS0 tables extend beyond the selected file." }
+                        val table = ByteBuffer.wrap(readAt(channel, 16L, entriesBytes.toInt())).order(ByteOrder.LITTLE_ENDIAN)
+                        val names = readAt(channel, 16L + entriesBytes, stringSize.toInt())
+                        val lines = ArrayList<String>()
+                        for (i in 0 until count.toInt()) {
+                            val relativeOffset = table.long
+                            val entrySize = table.long
+                            val nameOffset = table.int.toLong() and 0xffffffffL
+                            table.int // reserved
+                            require(relativeOffset >= 0L && entrySize >= 0L &&
+                                relativeOffset <= fileSize - dataStart &&
+                                entrySize <= fileSize - dataStart - relativeOffset) {
+                                "PFS0 entry $i points outside the package."
+                            }
+                            require(nameOffset < names.size.toLong()) { "PFS0 entry $i has an invalid filename offset." }
+                            var end = nameOffset.toInt()
+                            while (end < names.size && names[end].toInt() != 0) end++
+                            require(end < names.size) { "PFS0 entry $i has an unterminated filename." }
+                            val name = String(names, nameOffset.toInt(), end - nameOffset.toInt(), Charsets.UTF_8)
+                            if (i < 40) {
+                                lines.add("$name  •  ${"%.2f".format(entrySize / 1_000_000.0)} MB")
+                            }
+                        }
+                        buildString {
+                            appendLine("PFS0 package table: VALID")
+                            appendLine("Entries: $count")
+                            appendLine("Package size: ${"%.2f".format(fileSize / 1_000_000_000.0)} GB")
+                            appendLine("Showing up to 40 filenames:")
+                            lines.forEach { appendLine(it) }
+                            if (count > 40) append("…and ${count - 40} more entries.")
+                            appendLine()
+                            append("Metadata only: no NCA decryption, game loading, or execution is performed.")
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                "NSP analysis failed: ${e.message ?: e.javaClass.simpleName}"
+            }
+            runOnUiThread { nspAnalysisView.text = result }
+        }.start()
     }
 
     private fun queryDisplayName(uri: Uri): String? {

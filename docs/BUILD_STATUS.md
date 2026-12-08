@@ -47,6 +47,7 @@
 - Selected a one-APK / multi-process design: UI frontend plus native backend executable packaged in the same APK.
 - Specified versioned local IPC, safe NSP file-descriptor transfer, explicit graphics lifecycle, and backend shutdown requirements.
 - Documented why a normal Android Service process or a renamed shared library is not a sufficient substitute.
+- Added a versioned fixed-width IPC packet header, bounded payload/descriptor validation, and compile-time layout assertions. This is protocol scaffolding only; socket creation, descriptor passing, backend spawning, and core integration are still pending.
 - Detailed implementation steps are in `docs/ANDROID_BACKEND_PROCESS.md`.
 
 ## Not implemented

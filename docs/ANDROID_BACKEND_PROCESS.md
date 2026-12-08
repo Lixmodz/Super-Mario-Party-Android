@@ -1,7 +1,7 @@
 # Android emulator backend process — architecture decision
 
 **Milestone:** 15  
-**Decision status:** Architecture selected; implementation not yet complete  
+**Decision status:** Architecture selected; IPC transport implementation in progress  
 **Reviewed:** 2026-12-08
 
 ## Why the current in-process bridge is not the final design
@@ -35,12 +35,12 @@ The final deliverable remains one installable Android application. It may contai
 ## Implementation sequence
 
 - 15.1 Define and test the versioned IPC message contract.
-- 15.2 Add a backend process launcher and process-death handling.
-- 15.3 Add safe file-descriptor transfer for the selected NSP.
+- 15.2 Implement and test packet framing plus file-descriptor transport over a local socket pair.
+- 15.3 Add the native backend process launcher and process-death handling.
 - 15.4 Add backend graphics/session lifecycle integration.
 - 15.5 Integrate a complete compatible emulator core and its required preload/virtual-memory support.
 - 15.6 Build one APK, inspect packaged native components, and test on a physical Adreno device.
 
 ## Current status
 
-The current in-process JNI ABI remains as a temporary compile-tested scaffold only. It must not be treated as the final emulator architecture. No game execution is available until the real backend and core are integrated.
+The current in-process JNI ABI remains a temporary compile-tested scaffold only. The new socket transport is a low-level prerequisite, not an emulator. No game execution is available until the real backend and core are integrated.

@@ -1,41 +1,37 @@
 # Runtime integration — Stage 11
 
-## Decision
+## Selected runtime candidate
 
-The current application is an Android ARM64 launcher and Vulkan presentation test, not a Switch emulator. The next major component must be a complete, Android-compatible Switch emulation core. A standalone Vulkan driver library is not a CPU emulator, HLE system-services implementation, NVN renderer, or game runtime.
+The project has selected **Lemon Android** as the first external runtime target for an Adreno-based phone. Lemon is an Android-only Nintendo Switch emulator built around the yuzu-family open-source core. Its Android manifest exports `EmulationActivity` and accepts `ACTION_VIEW` with a `content://` URI and MIME type `application/octet-stream`. Its emulation screen reads the incoming document URI and resolves it as a game file.
 
-## Candidate audit
+Upstream repository: https://github.com/Ghael-V/Lemon-Project  
+Pinned audit commit: `a9e96c26d28068424e07e76743700218553f0d9e`  
+Declared license: GPL-3.0-or-later.
 
-### Lemon (Android-only, Adreno-focused)
+## Stage 11 implementation in this launcher
 
-The public Lemon Android project describes itself as an Android-only frontend/core build derived from the yuzu/Eden family, using a native C++ core and Android Kotlin/Java frontend. Its Android Gradle configuration builds native CMake code for arm64-v8a, uses a dedicated lemon-android JNI library, and has a substantial Android app and native build tree. The repository declares GPL-3.0-or-later.
+The JUGAR action now attempts a documented Android activity handoff to:
 
-This makes it a technically relevant candidate for an Adreno phone, but not a drop-in AAR or a single .so. Integrating it means a deliberate source-level port/merge of its Android frontend, native core, dependencies, assets/resources, and lifecycle. GPL-3.0-or-later obligations and notices must be handled before redistributing a combined APK. The project README also says it is a small project and is not actively seeking external contributions.
+- Package: `dev.lemon.lemon_emulator`
+- Activity: `dev.lemon.lemon_emu.activities.EmulationActivity`
+- Action: `android.intent.action.VIEW`
+- Data: the user's previously selected Android document URI
+- MIME: `application/octet-stream`
+- Permission: temporary read-only URI grant
 
-### Eden
+The launcher does not copy the NSP into its own storage and does not attempt to decrypt or transform game content. If Lemon is absent, the app reports that the runtime is not installed. A successful Android activity handoff only confirms that the external app opened; the emulator itself must report whether it accepted and loaded the game.
 
-Eden is a C++ Switch emulator with Android builds and GPLv3-or-later licensing. Its broader multi-platform CMake project is another possible source base, but it still requires a full Android build and frontend integration rather than a simple Gradle dependency.
+## Important boundary
 
-### OpenSw
+This is **external runtime delegation**, not an embedded Lemon core. The current launcher APK still does not contain Lemon's CPU, HLE services, NVN renderer, audio, or input implementation. The separate Lemon APK must be installed by the user. The upstream project is GPL-3.0-or-later; merging its source into this app or redistributing a combined APK would require a complete license and corresponding-source compliance review.
 
-OpenSw is an Android ARM64 fork based on Eden and declares GPLv3-or-later. Its README documents Android build targets and a Vulkan renderer. It is another possible candidate, but the same full-core and copyleft integration work applies.
+## Next integration gates
 
-## Selected engineering direction
+1. Verify the external handoff on a physical Android device with Lemon installed.
+2. Record the emulator's actual NSP acceptance/error result.
+3. Decide whether to keep the separate-runtime architecture or undertake a full GPL-compliant source merge.
+4. Only claim in-app execution if the emulator core is actually built into this APK and tested end-to-end.
 
-Do not copy arbitrary prebuilt emulator libraries into the app. First preserve a clean boundary between the launcher and any future core. Stage 11 adds a versioned C ABI contract in runtime_backend.h and a native status probe. The contract describes the minimum calls needed for capability probing, launching from a granted Android document URI, receiving a presentation surface, and stopping safely.
+## Content and protection boundary
 
-No emulator core is linked in this stage. The status probe explicitly reports that game launch is unavailable. This avoids falsely enabling JUGAR or loading an untrusted .so as executable code.
-
-## Required integration gates
-
-1. Choose and pin an upstream commit; review its complete license and third-party notices.
-2. Bring the full Android ARM64 source/build system into the repository (or maintain a reproducible, pinned source dependency).
-3. Build the native core for arm64-v8a in CI and preserve all required notices/source offers.
-4. Connect the Android document URI and lifecycle to the core without assuming a raw filesystem path.
-5. Connect the core renderer to the Android surface and the existing Vulkan-capable device.
-6. Implement safe pause/resume/stop, input, audio, and diagnostic reporting.
-7. Only enable JUGAR when the real core reports that it is initialized and accepts the selected document.
-
-## Out of scope
-
-This project does not provide game content, keys, firmware, or instructions for bypassing content protection. The runtime contract does not decrypt or transform protected content.
+This project does not bundle game files, keys, firmware, or instructions for bypassing content protection. It only passes the user's selected document URI to the separate runtime.

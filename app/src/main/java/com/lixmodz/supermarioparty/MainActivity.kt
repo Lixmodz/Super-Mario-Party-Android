@@ -16,6 +16,7 @@ import android.widget.TextView
 class MainActivity : Activity() {
     private external fun nativeStatus(): String
     private external fun nativeArchitecture(): String
+    private external fun nativeVulkanProbe(): String
 
     companion object {
         init {
@@ -38,7 +39,7 @@ class MainActivity : Activity() {
 
         content.addView(TextView(this).apply {
             textSize = 15f
-            text = "Developer build • Milestone 2"
+            text = "Developer build • Milestone 3 — Vulkan probe"
             setPadding(0, 8, 0, 20)
         })
 
@@ -99,9 +100,9 @@ class MainActivity : Activity() {
             Total RAM: ${memory.totalMem / (1024L * 1024L)} MB
             Available RAM: ${memory.availMem / (1024L * 1024L)} MB
             Low memory state: ${memory.lowMemory}
-            Native library: ${nativeStatus()}
+            Vulkan probe:\n${nativeVulkanProbe()}\n            Native library: ${nativeStatus()}
             Native build architecture: ${nativeArchitecture()}
-            Game runtime: NOT IMPLEMENTED
+            Game runtime: NOT IMPLEMENTED\n            NVN translation: NOT IMPLEMENTED
             NSP loading: NOT IMPLEMENTED
         """.trimIndent()
     }

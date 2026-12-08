@@ -27,7 +27,10 @@ struct SmpRuntimeApiV1 {
     std::uint32_t struct_size;
     const char* (*backend_name)();
     std::int32_t (*probe)(char* message, std::size_t message_capacity);
+    // May block for the lifetime of a game session. If so, request_stop must be
+    // safe to call concurrently from another thread and cause launch to return.
     std::int32_t (*launch)(const SmpRuntimeLaunchRequestV1* request);
+    // Must be thread-safe, non-blocking, and safe while launch() is active.
     void (*request_stop)();
 };
 

@@ -1,8 +1,12 @@
 package com.lixmodz.supermarioparty
 
 import android.app.Activity
+import android.app.ActivityManager
+import android.content.pm.ConfigurationInfo
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Build
+import android.util.DisplayMetrics
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
@@ -53,6 +57,15 @@ class MainActivity : Activity() {
             setOnClickListener { report.text = buildReport() }
         })
 
+        content.addView(Button(this).apply {
+            text = "Copy diagnostics"
+            setOnClickListener {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Device diagnostics", report.text))
+                android.widget.Toast.makeText(this@MainActivity, "Diagnostics copied", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        })
+
         content.addView(TextView(this).apply {
             textSize = 13f
             text = "Important: this APK is a diagnostic shell. It does not run or contain the game, an emulator, or a Nintendo Switch runtime."
@@ -62,14 +75,34 @@ class MainActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(content) })
     }
 
-    private fun buildReport(): String = """
-        Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})
-        Manufacturer: ${Build.MANUFACTURER}
-        Model: ${Build.MODEL}
-        Supported ABIs: ${Build.SUPPORTED_ABIS.joinToString()}
-        Native library: ${nativeStatus()}
-        Native build architecture: ${nativeArchitecture()}
-        Game runtime: NOT IMPLEMENTED
-        NSP loading: NOT IMPLEMENTED
-    """.trimIndent()
+    private fun buildReport(): String {
+        val pm = packageManager
+        val activityManager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        val memory = ActivityManager.MemoryInfo()
+        activityManager.getMemoryInfo(memory)
+        val display = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        windowManager.defaultDisplay.getRealMetrics(display)
+        val glInfo: ConfigurationInfo? = activityManager.deviceConfigurationInfo
+        val vulkanLevel = pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_LEVEL)
+        val vulkanVersion = pm.hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION)
+
+        return """
+            Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})
+            Manufacturer: ${Build.MANUFACTURER}
+            Model: ${Build.MODEL}
+            Supported ABIs: ${Build.SUPPORTED_ABIS.joinToString()}
+            Screen: ${display.widthPixels} x ${display.heightPixels} px
+            OpenGL ES: ${glInfo?.reqGlEsVersion?.let { " ${it shr 16}.${it and 0xffff}" } ?: "unknown"}
+            Vulkan hardware level feature: ${if (vulkanLevel) "present" else "not reported"}
+            Vulkan hardware version feature: ${if (vulkanVersion) "present" else "not reported"}
+            Total RAM: ${memory.totalMem / (1024L * 1024L)} MB
+            Available RAM: ${memory.availMem / (1024L * 1024L)} MB
+            Low memory state: ${memory.lowMemory}
+            Native library: ${nativeStatus()}
+            Native build architecture: ${nativeArchitecture()}
+            Game runtime: NOT IMPLEMENTED
+            NSP loading: NOT IMPLEMENTED
+        """.trimIndent()
+    }
 }

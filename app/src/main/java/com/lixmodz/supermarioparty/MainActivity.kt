@@ -2,6 +2,7 @@ package com.lixmodz.supermarioparty
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.content.ClipData
 import android.content.Intent
 import android.content.pm.ConfigurationInfo
 import android.content.pm.PackageManager
@@ -242,14 +243,21 @@ class MainActivity : Activity() {
             return
         }
 
-        // Stage 11 bridge: delegate the granted document URI to the installed Lemon
-        // Android runtime. The emulator remains a separate app; no core is bundled here.
+        // Stage 11 bridge: pass the user's selected document URI to Lemon's
+        // exported Android emulation activity. The emulator remains a separate app.
+        val gameUri = Uri.parse(uriText)
+        if (gameUri.scheme != "content") {
+            gameRuntimeStatusView.text = "The selected game is not an Android document URI. Select the NSP again."
+            return
+        }
+
         val runtimeIntent = Intent(Intent.ACTION_VIEW).apply {
             setClassName(
                 "dev.lemon.lemon_emulator",
                 "dev.lemon.lemon_emu.activities.EmulationActivity"
             )
-            setDataAndType(Uri.parse(uriText), "application/octet-stream")
+            setDataAndType(gameUri, "application/octet-stream")
+            clipData = ClipData.newUri(contentResolver, "Selected NSP", gameUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
 

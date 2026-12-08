@@ -12,6 +12,8 @@ import android.os.Build
 import android.provider.OpenableColumns
 import android.util.DisplayMetrics
 import android.view.ViewGroup
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -21,9 +23,11 @@ class MainActivity : Activity() {
     private external fun nativeStatus(): String
     private external fun nativeArchitecture(): String
     private external fun nativeVulkanProbe(): String
+    private external fun nativeRenderFrame(surface: android.view.Surface): String
 
     private lateinit var selectedNspView: TextView
     private lateinit var reportView: TextView
+    private lateinit var renderStatusView: TextView
 
     companion object {
         private const val REQUEST_OPEN_NSP = 4101
@@ -78,6 +82,35 @@ class MainActivity : Activity() {
             text = "File selection only: this build remembers the selected document. It does not parse, decrypt, load, or execute the game. The Switch runtime and NVN graphics backend are not implemented."
             setPadding(0, 0, 0, 20)
         })
+
+        content.addView(TextView(this).apply {
+            text = "Vulkan render test"
+            textSize = 18f
+            setPadding(0, 8, 0, 4)
+        })
+        renderStatusView = TextView(this).apply {
+            text = "Waiting for render surface…"
+            textSize = 13f
+            setPadding(0, 4, 0, 8)
+        }
+        content.addView(renderStatusView)
+        val renderSurface = SurfaceView(this)
+        renderSurface.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) {
+                renderStatusView.text = "Creating Vulkan swapchain and drawing test frame…"
+                renderStatusView.text = nativeRenderFrame(holder.surface)
+            }
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                renderStatusView.text = "Render surface: ${width} × ${height}px"
+            }
+            override fun surfaceDestroyed(holder: SurfaceHolder) {
+                renderStatusView.text = "Render surface released."
+            }
+        })
+        content.addView(renderSurface, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            360
+        ))
 
         reportView = TextView(this).apply {
             textSize = 14f

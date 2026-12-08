@@ -39,7 +39,7 @@
 - Added a native runtime status probe; it reports that no core is linked and game launch is unavailable.
 - Audited Android ARM64 source candidates. Lemon is a relevant Adreno-oriented Android-only project; Eden and OpenSw are additional GPLv3-or-later candidates. A full source-level integration and license review is required; a standalone shared library is not a runtime.
 
-## Not implemented
+## Milestone 12 — Fixed-name native backend discovery\n\n**Implemented in source; CI build pending.**\n\n- Added a native loader that looks only for the app-bundled `libsmpswitch_runtime.so` (not arbitrary user-imported driver files).\n- Resolves the versioned `smp_runtime_get_api_v1` entry point and validates ABI version, structure size, and required callbacks before probing.\n- Reports missing library, missing ABI symbol, ABI mismatch, and backend probe details.\n- This is loader infrastructure only: no Switch emulator core is bundled, and game launch remains unavailable until the core, Android surface, content URI, and lifecycle are integrated.\n\n## Not implemented
 
 - Nintendo Switch runtime/emulator integrated into this app.
 - Loading or executing a selected game.

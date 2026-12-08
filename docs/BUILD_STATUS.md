@@ -1,90 +1,40 @@
 # Build status — Mario Party Superstars Android
 
-## Milestones 1–5 — Android foundation and target profile
+## Android foundation
 
-**Implemented.** The Android ARM64 shell, JNI diagnostics, Vulkan physical-device probe, NSP document picker, and Mario Party Superstars title profile are in the repository. The project owner confirmed the Stage 7/8 APK installed successfully.
+**Implemented and CI-built in the launcher project.** ARM64 Android shell, Kotlin UI, JNI diagnostics, Vulkan GPU probe, Android document picker, persistent selected-game state, PFS0 package-table inspection, and a Vulkan swapchain clear-frame test are present. The clear-frame test is only a graphics smoke test, not game rendering.
 
-## Milestone 7 — Vulkan surface and clear-frame test
+## Driver import groundwork
 
-**Implemented and CI-built.** The native code creates an Android Vulkan surface and swapchain, submits a clear-color render pass, and presents one test frame. This is a graphics API smoke test, not game rendering. A successful build does not confirm physical-device presentation unless the app's on-device status reports success.
+**Implemented in source.** The app can stage ZIP-contained ARM64 ELF .so files and standalone ARM64 ELF libraries in private storage with size and architecture validation. This does not prove a driver is compatible, and these imported files are not automatically loaded by the engine.
 
-## Milestone 8 — PFS0 package table inspection
+## Native bridge and IPC experiments
 
-**Implemented and CI-built.** The app reads PFS0 table metadata and displays package entry names and sizes. It does not decrypt NCA content or launch the game.
+**Implemented and tested in CI where noted; not the final game engine path.**
 
-## Milestone 9 — Driver ZIP / ARM64 .so import
+- Versioned native ABI and fixed-name backend loader were added as scaffolding.
+- Stop-safe launch bridge was added as scaffolding.
+- Versioned IPC packet framing and SOCK_SEQPACKET transport with SCM_RIGHTS descriptor passing were added.
+- The IPC transport smoke test now runs in GitHub Actions and passed in run 48187000547.
+- These interfaces are not a Nintendo Switch emulator and are not used by the integrated Lemon launch path.
 
-**Implemented in source; awaiting CI build and device test.**
+## Milestone 16 — Single-APK emulator integration
 
-- Import a driver ZIP and stage validated ARM64 ELF `.so` files.
-- Import a standalone ARM64 ELF `.so`.
-- Enforce file-size and ZIP expansion limits; reject non-ARM64/non-ELF libraries.
-- Store imported files inside app-private storage.
-- Imported libraries are not dynamically loaded or activated.
+**Integration source and build workflow added; CI build and device test pending.**
 
-## Milestone 10 — Game launcher UI and runtime gate
+- Pinned upstream Lemon Android source at commit a9e96c26d28068424e07e76743700218553f0d9e (Lemon 1.7.1).
+- Added a project-owned Spanish launcher screen with NSP/XCI document selection, persisted URI permission, and a JUGAR action.
+- The launcher explicitly starts Lemon's emulation activity inside the same application package. The native engine library, JNI bridge, graphics, audio, input and platform code are compiled into that same APK.
+- Changed the integrated APK application ID to com.lixmodz.supermariaparty.
+- Updated GitHub Actions to fetch the pinned source and recursive submodules, apply the overlay, build the ARM64 release APK, verify that liblemon-android.so is packaged, and upload one integrated APK artifact.
+- No external Lemon application is required by this integration build.
+- Upstream source is GPL-3.0-or-later; corresponding source and license notices must remain available.
 
-**Implemented in source; awaiting CI build and device test.**
+## What is not yet verified
 
-- Original placeholder artwork for the launcher (not official game art).
-- A **JUGAR** button that enables when an NSP document is selected.
-- Persistent selected-NSP state controls the button after app restart.
-- Pressing JUGAR clearly reports that the Switch runtime is not integrated; it does not fake game execution.
+- The integrated workflow has not yet completed successfully.
+- The resulting integrated APK has not yet been installed or tested on the POCO F7 Ultra.
+- The integrated app has not yet been shown to launch Mario Party Superstars successfully.
+- User-provided system files and game content must be configured within this app; nothing protected is bundled.
 
-## Milestone 11 — Runtime ABI and upstream core audit
-
-**Implemented in source; awaiting CI build. No emulator core is linked.**
-
-- Added a versioned C ABI contract for runtime identity, capability probing, launch requests, Android content URIs, presentation surface handoff, and stop requests.
-- Added a native runtime status probe; it reports that no core is linked and game launch is unavailable.
-- Audited Android ARM64 source candidates. Lemon is a relevant Adreno-oriented Android-only project; Eden and OpenSw are additional GPLv3-or-later candidates. A full source-level integration and license review is required; a standalone shared library is not a runtime.
-
-## Milestone 12 — Fixed-name native backend discovery
-
-**Implemented in source; build verification pending.**
-
-- Added a native loader that looks only for the app-bundled `libsmpswitch_runtime.so` (not arbitrary user-imported driver files).
-- Resolves the versioned `smp_runtime_get_api_v1` entry point and validates ABI version, structure size, and required callbacks before probing.
-- Reports missing library, missing ABI symbol, ABI mismatch, and backend probe details.
-- This is loader infrastructure only: no Switch emulator core is bundled, and game launch remains unavailable until the actual Switch core is integrated.
-
-## Milestone 13 — In-process Android launch bridge
-
-**Implemented in source; CI build and device test pending; duplicate Kotlin source was removed after CI exposed it.**
-
-- Removed the explicit Lemon activity handoff from the JUGAR action.
-- JUGAR now sends the saved Android document URI and the app's own SurfaceView surface to a JNI entry point.
-- The JNI bridge searches only for the app-bundled `libsmpswitch_runtime.so`, validates the runtime ABI, and calls its launch callback.
-- If no core is bundled, the app reports that launch is unavailable; it does not silently open another emulator.
-
-## Milestone 14 — Stop-safe native session bridge
-
-**Implemented in source; CI build pending.**
-
-- The native bridge no longer holds its global mutex while calling the runtime launch callback.
-- A second launch request is rejected while a session is active.
-- The stop callback can be called from another thread while a synchronous game loop is active, avoiding a stop-vs-launch mutex deadlock.
-- The ABI contract now requires `request_stop` to be thread-safe and non-blocking; the backend must copy the URI and acquire its own native-window reference if it uses them asynchronously.
-- The runtime library stays loaded for process lifetime so in-flight callbacks cannot call unloaded code.
-
-## Milestone 15 — Dedicated backend process architecture
-
-**Architecture selected; IPC transport implementation in progress.**
-
-- Selected a one-APK / multi-process design: Android frontend plus native backend executable packaged in the same APK.
-- Specified versioned local IPC, safe NSP file-descriptor transfer, explicit graphics lifecycle, and backend shutdown requirements.
-- Added a fixed-width IPC packet header, bounded payload/descriptor validation, and compile-time layout assertions.
-- Added a `SOCK_SEQPACKET` transport implementation with `SCM_RIGHTS` descriptor passing, truncation checks, descriptor-count validation, and close-on-failure behavior.
-- This is transport infrastructure only. There is still no backend executable, guest-memory preload, integrated Switch core, or playable game session.
-- Detailed implementation constraints are in `docs/ANDROID_BACKEND_PROCESS.md`.
-
-## Not implemented
-
-- Nintendo Switch runtime/emulator integrated into this app.
-- Loading or executing a selected game.
-- NVN-to-Vulkan graphics translation/backend.
-- Game audio, controller/motion input, save/platform services.
-- Playable Mario Party Superstars build.
-- ProdKeys/firmware ingestion or protected-content decryption.
-
-A successful APK build proves only that the Android application compiles. A successful driver import proves only that a compatible-looking library file was staged, not that it is compatible with a renderer.
+A successful build proves that the APK compiled and contains the native engine library. Only an on-device game test can confirm actual playability and performance.

@@ -31,6 +31,16 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Test native IPC transport
+        run: |
+          g++ -std=c++17 -Wall -Wextra -Werror \
+            -Iapp/src/main/cpp \
+            app/src/main/cpp/runtime_ipc_protocol.cpp \
+            app/src/main/cpp/runtime_ipc_transport.cpp \
+            tests/runtime_ipc_transport_test.cpp \
+            -o /tmp/runtime_ipc_transport_test
+          /tmp/runtime_ipc_transport_test
+
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:

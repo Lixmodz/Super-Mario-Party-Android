@@ -610,7 +610,7 @@ class MainActivity : Activity() {
             Native library: ${nativeStatus()}
             Native build architecture: ${nativeArchitecture()}
             Selected NSP: $selectedNsp
-            NSP parsing: NOT IMPLEMENTED
+            NSP parsing: PFS0 package-table metadata only
             Game runtime/execution: NOT IMPLEMENTED
             NVN translation: NOT IMPLEMENTED
         """.trimIndent()

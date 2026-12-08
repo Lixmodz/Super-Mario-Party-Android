@@ -15,6 +15,7 @@ import android.view.ViewGroup
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -36,6 +37,8 @@ class MainActivity : Activity() {
     private lateinit var renderStatusView: TextView
     private lateinit var nspAnalysisView: TextView
     private lateinit var driverStatusView: TextView
+    private lateinit var playButton: Button
+    private lateinit var gameRuntimeStatusView: TextView
 
     companion object {
         private const val REQUEST_OPEN_NSP = 4101
@@ -89,6 +92,33 @@ class MainActivity : Activity() {
             text = savedNspDescription()
         }
         content.addView(selectedNspView)
+
+        content.addView(ImageView(this).apply {
+            setImageResource(R.drawable.game_cover)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            contentDescription = "Original placeholder artwork for Mario Party Superstars launcher"
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            (180 * resources.displayMetrics.density).toInt()
+        ))
+        content.addView(TextView(this).apply {
+            text = "GAME LAUNCHER"
+            textSize = 18f
+            setPadding(0, 12, 0, 4)
+        })
+        playButton = Button(this).apply {
+            text = "JUGAR"
+            isEnabled = hasSelectedNsp()
+            setOnClickListener { requestGameLaunch() }
+        }
+        content.addView(playButton)
+        gameRuntimeStatusView = TextView(this).apply {
+            textSize = 13f
+            setPadding(0, 6, 0, 16)
+            text = if (hasSelectedNsp()) "NSP selected • Runtime not installed" else "Select an NSP to enable JUGAR"
+            setTextIsSelectable(true)
+        }
+        content.addView(gameRuntimeStatusView)
 
         content.addView(Button(this).apply {
             text = "Analyze NSP package structure"
@@ -192,6 +222,28 @@ class MainActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(content) })
     }
 
+    private fun hasSelectedNsp(): Boolean {
+        return !getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getString(KEY_NSP_URI, null).isNullOrBlank()
+    }
+
+    private fun requestGameLaunch() {
+        if (!hasSelectedNsp()) {
+            playButton.isEnabled = false
+            gameRuntimeStatusView.text = "Select an NSP first."
+            return
+        }
+        gameRuntimeStatusView.text = "Launch blocked: compatible Nintendo Switch runtime is not integrated yet."
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Runtime not ready")
+            .setMessage(
+                "The NSP was selected, but this app currently has no Nintendo Switch CPU/runtime or NVN graphics translation backend. " +
+                    "The JUGAR button is enabled to confirm the game selection flow only; it cannot start Mario Party Superstars yet."
+            )
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
     private fun openDriverPicker(zip: Boolean) {
         val request = if (zip) REQUEST_OPEN_DRIVER_ZIP else REQUEST_OPEN_DRIVER_SO
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -251,6 +303,8 @@ class MainActivity : Activity() {
             .apply()
 
         selectedNspView.text = formatNspDescription(name, size)
+        playButton.isEnabled = true
+        gameRuntimeStatusView.text = "NSP selected • Runtime not installed"
         refreshReport()
         android.widget.Toast.makeText(this, "NSP document selected.", android.widget.Toast.LENGTH_SHORT).show()
     }

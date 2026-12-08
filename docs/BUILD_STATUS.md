@@ -22,6 +22,15 @@
 - Store imported files inside app-private storage.
 - Imported libraries are not dynamically loaded or activated.
 
+## Milestone 10 — Game launcher UI and runtime gate
+
+**Implemented in source; awaiting CI build and device test.**
+
+- Original placeholder artwork for the launcher (not official game art).
+- A **JUGAR** button that enables when an NSP document is selected.
+- Persistent selected-NSP state controls the button after app restart.
+- Pressing JUGAR clearly reports that the Switch runtime is not integrated; it does not fake game execution.
+
 ## Not implemented
 
 - Nintendo Switch runtime/emulator integrated into this app.

@@ -45,18 +45,24 @@ class MainActivity : Activity() {
         }
 
         content.addView(TextView(this).apply {
-            text = "Super Mario Party — Android"
+            text = "Mario Party Superstars — Android"
             textSize = 24f
         })
 
         content.addView(TextView(this).apply {
             textSize = 15f
-            text = "Developer build • Milestone 4 — NSP import foundation"
+            text = "Developer build • Milestone 5 — title profile and compatibility research"
             setPadding(0, 8, 0, 20)
         })
 
+        content.addView(TextView(this).apply {
+            textSize = 14f
+            text = "Target: Mario Party Superstars (Nintendo Switch)\nTitle ID: 01006FE013472000\nEngine: NintendoWare Bezel Engine 1.55 • Graphics: NVN"
+            setPadding(0, 0, 0, 18)
+        })
+
         content.addView(Button(this).apply {
-            text = "Import game NSP"
+            text = "Select game NSP"
             setOnClickListener { openNspPicker() }
         })
 
@@ -69,7 +75,7 @@ class MainActivity : Activity() {
 
         content.addView(TextView(this).apply {
             textSize = 13f
-            text = "Import status only: this build can select and remember an NSP document. It does not decrypt, load, or execute the game. A compatible Switch runtime and graphics translation layer are not implemented."
+            text = "File selection only: this build remembers the selected document. It does not parse, decrypt, load, or execute the game. The Switch runtime and NVN graphics backend are not implemented."
             setPadding(0, 0, 0, 20)
         })
 
@@ -99,7 +105,7 @@ class MainActivity : Activity() {
 
         content.addView(TextView(this).apply {
             textSize = 13f
-            text = "This is an experimental porting foundation, not a playable game build."
+            text = "Experimental compatibility project — not a playable game build."
             setPadding(0, 24, 0, 0)
         })
 
@@ -220,6 +226,8 @@ class MainActivity : Activity() {
         val selectedNsp = prefs.getString(KEY_NSP_NAME, "none") ?: "none"
 
         return """
+            Target game: Mario Party Superstars
+            Target title ID: 01006FE013472000
             Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})
             Manufacturer: ${Build.MANUFACTURER}
             Model: ${Build.MODEL}
@@ -235,7 +243,7 @@ class MainActivity : Activity() {
             Native library: ${nativeStatus()}
             Native build architecture: ${nativeArchitecture()}
             Selected NSP: $selectedNsp
-            NSP parsing/decryption: NOT IMPLEMENTED
+            NSP parsing: NOT IMPLEMENTED
             Game runtime/execution: NOT IMPLEMENTED
             NVN translation: NOT IMPLEMENTED
         """.trimIndent()

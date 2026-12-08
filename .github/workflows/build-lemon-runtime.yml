@@ -1,6 +1,10 @@
 name: Build Lemon Android Runtime
 
 on:
+  push:
+    branches: [ main ]
+    paths:
+      - '.github/workflows/build-lemon-runtime.yml'
   workflow_dispatch:
 
 permissions:

@@ -11,6 +11,7 @@ using GetApiFn = const SmpRuntimeApiV1* (*)();
 std::mutex runtimeMutex;
 void* activeHandle = nullptr;
 const SmpRuntimeApiV1* activeApi = nullptr;
+bool launchInProgress = false;
 
 jstring message(JNIEnv* env, const char* value) {
     return env->NewStringUTF(value);
@@ -38,24 +39,37 @@ Java_com_lixmodz_supermariaparty_MainActivity_nativeRuntimeLaunch(
         return message(env, "Only Android content document URIs are accepted.");
     }
 
-    std::lock_guard<std::mutex> lock(runtimeMutex);
-    if (!activeHandle) {
-        activeHandle = dlopen("libsmpswitch_runtime.so", RTLD_NOW | RTLD_LOCAL);
+    const SmpRuntimeApiV1* api = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(runtimeMutex);
+        if (launchInProgress) {
+            env->ReleaseStringUTFChars(uriValue, uri);
+            return message(env, "A game session is already running.");
+        }
         if (!activeHandle) {
-            env->ReleaseStringUTFChars(uriValue, uri);
-            return message(env, "Built-in Switch core is not bundled. External emulator handoff is disabled. Game launch unavailable.");
+            activeHandle = dlopen("libsmpswitch_runtime.so", RTLD_NOW | RTLD_LOCAL);
+            if (!activeHandle) {
+                env->ReleaseStringUTFChars(uriValue, uri);
+                return message(env, "Built-in Switch core is not bundled. External emulator handoff is disabled. Game launch unavailable.");
+            }
+            activeApi = resolveApi(activeHandle);
+            if (!activeApi) {
+                dlclose(activeHandle);
+                activeHandle = nullptr;
+                env->ReleaseStringUTFChars(uriValue, uri);
+                return message(env, "Bundled runtime failed ABI validation. Launch stopped.");
+            }
         }
-        activeApi = resolveApi(activeHandle);
-        if (!activeApi) {
-            dlclose(activeHandle);
-            activeHandle = nullptr;
-            env->ReleaseStringUTFChars(uriValue, uri);
-            return message(env, "Bundled runtime failed ABI validation. Launch stopped.");
-        }
+        launchInProgress = true;
+        api = activeApi;
     }
 
     ANativeWindow* window = ANativeWindow_fromSurface(env, surfaceValue);
     if (!window) {
+        {
+            std::lock_guard<std::mutex> lock(runtimeMutex);
+            launchInProgress = false;
+        }
         env->ReleaseStringUTFChars(uriValue, uri);
         return message(env, "Could not acquire Android native render window.");
     }
@@ -65,19 +79,30 @@ Java_com_lixmodz_supermariaparty_MainActivity_nativeRuntimeLaunch(
     request.content_uri = uri;
     request.android_surface = window;
     request.flags = 0;
-    const std::int32_t result = activeApi->launch(&request);
+
+    // Do not hold runtimeMutex while entering the core. A synchronous game
+    // loop must remain stoppable from nativeRuntimeStop on another thread.
+    const std::int32_t result = api->launch(&request);
     char report[512]{};
-    std::snprintf(report, sizeof(report), "Native backend: %s\nLaunch callback result: %d\nBackend remains loaded for the activity lifetime.",
-                  activeApi->backend_name(), result);
+    std::snprintf(report, sizeof(report), "Native backend: %s\nLaunch callback result: %d",
+                  api->backend_name(), result);
     ANativeWindow_release(window);
     env->ReleaseStringUTFChars(uriValue, uri);
+    {
+        std::lock_guard<std::mutex> lock(runtimeMutex);
+        launchInProgress = false;
+    }
     return message(env, report);
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_com_lixmodz_supermariaparty_MainActivity_nativeRuntimeStop(JNIEnv*, jobject) {
-    std::lock_guard<std::mutex> lock(runtimeMutex);
-    if (activeApi) activeApi->request_stop();
-    // Keep the library loaded until process exit: an asynchronous backend may
-    // still be unwinding worker threads after request_stop() returns.
+    const SmpRuntimeApiV1* api = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(runtimeMutex);
+        api = activeApi;
+    }
+    // request_stop must be thread-safe and callable while launch() is running.
+    if (api) api->request_stop();
+    // Keep the library loaded until process exit so in-flight callbacks remain valid.
 }

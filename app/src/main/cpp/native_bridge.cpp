@@ -29,6 +29,8 @@ Java_com_lixmodz_supermarioparty_MainActivity_nativeArchitecture(
 #include <vulkan/vulkan.h>
 #include <sstream>
 #include <vector>
+#include <string>
+#include <algorithm>
 
 extern "C"
 JNIEXPORT jstring JNICALL

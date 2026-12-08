@@ -25,7 +25,7 @@ The launcher does not copy the NSP into its own storage and does not attempt to 
 
 This is **external runtime delegation**, not an embedded Lemon core. The current launcher APK still does not contain Lemon's CPU, HLE services, NVN renderer, audio, or input implementation. The separate Lemon APK must be installed by the user. The upstream project is GPL-3.0-or-later; merging its source into this app or redistributing a combined APK would require a complete license and corresponding-source compliance review.
 
-## Next integration gates
+## Stage 12 — fixed-name native backend discovery\n\nThe launcher now compiles a native loader that searches only for the app-bundled `libsmpswitch_runtime.so`, resolves `smp_runtime_get_api_v1`, and checks the ABI version, structure size, and required callbacks before calling the backend probe. It deliberately does not execute arbitrary `.so` files imported through the driver picker. This does not bundle an emulator core and does not enable game launch.\n\n## Next integration gates
 
 1. Verify the external handoff on a physical Android device with Lemon installed.
 2. Record the emulator's actual NSP acceptance/error result.

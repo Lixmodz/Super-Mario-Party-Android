@@ -1,39 +1,34 @@
 # Build status — Mario Party Superstars Android
 
-## Milestone 1 — Android ARM64 shell
+## Milestones 1–5 — Android foundation and target profile
 
-**Complete and installed by the project owner.** GitHub Actions run [48167872794](https://github.com/Lixmodz/Super-Mario-Party-Android/actions/runs/48167872794) completed successfully. The debug APK contains the Android manifest, DEX bytecode, and ARM64 JNI library.
+**Implemented.** The Android ARM64 shell, JNI diagnostics, Vulkan physical-device probe, NSP document picker, and Mario Party Superstars title profile are in the repository. The project owner confirmed the Stage 7/8 APK installed successfully.
 
-## Milestone 2 — Device and graphics diagnostics
+## Milestone 7 — Vulkan surface and clear-frame test
 
-**Implemented and CI verified.** The app reports Android version, model, ABIs, screen dimensions, OpenGL ES information, memory, JNI status, and Vulkan physical-device enumeration.
+**Implemented and CI-built.** The native code creates an Android Vulkan surface and swapchain, submits a clear-color render pass, and presents one test frame. This is a graphics API smoke test, not game rendering. A successful build does not confirm physical-device presentation unless the app's on-device status reports success.
 
-## Milestone 3 — Native Vulkan probe
+## Milestone 8 — PFS0 package table inspection
 
-**CI build succeeded** in [run 48169257784](https://github.com/Lixmodz/Super-Mario-Party-Android/actions/runs/48169257784). The native probe attempts to create a Vulkan instance and enumerate physical devices. Device-side output should still be checked from the owner's phone.
+**Implemented and CI-built.** The app reads PFS0 table metadata and displays package entry names and sizes. It does not decrypt NCA content or launch the game.
 
-## Milestone 4 — NSP document selection
+## Milestone 9 — Driver ZIP / ARM64 .so import
 
-**Implemented and CI verified** in [run 48169933919](https://github.com/Lixmodz/Super-Mario-Party-Android/actions/runs/48169933919). The app can open Android's document picker, restrict selection by the `.nsp` filename extension, display the file name/size, and remember the document URI when the provider supports persistent permission.
+**Implemented in source; awaiting CI build and device test.**
 
-This is not a full import, NSP parser, loader, decryptor, or game launcher. The file remains a user-selected document.
-
-## Milestone 5 — Correct game profile
-
-**Documented and reflected in the app UI.** The target is Mario Party Superstars, title ID `01006FE013472000`, not Super Mario Party (2018).
-
-Public profile data reports Bezel Engine 1.55 and NVN, with a large shader workload. The published gameplay test cited in the feasibility notes was on a Mac host; it is not an Android test.
+- Import a driver ZIP and stage validated ARM64 ELF `.so` files.
+- Import a standalone ARM64 ELF `.so`.
+- Enforce file-size and ZIP expansion limits; reject non-ARM64/non-ELF libraries.
+- Store imported files inside app-private storage.
+- Imported libraries are not dynamically loaded or activated.
 
 ## Not implemented
 
-- Nintendo Switch game runtime/emulator integrated into this app.
-- NSP parsing/loading or game execution.
-- NVN graphics translation/backend for Android.
+- Nintendo Switch runtime/emulator integrated into this app.
+- Loading or executing a selected game.
+- NVN-to-Vulkan graphics translation/backend.
 - Game audio, controller/motion input, save/platform services.
 - Playable Mario Party Superstars build.
+- ProdKeys/firmware ingestion or protected-content decryption.
 
-A successful APK build proves only that the Android application compiles.
-
-## Latest build verification
-
-The title-profile UI and launcher label have been retargeted to Mario Party Superstars. The consolidated CI build for this commit is the final verification for Milestone 5.
+A successful APK build proves only that the Android application compiles. A successful driver import proves only that a compatible-looking library file was staged, not that it is compatible with a renderer.

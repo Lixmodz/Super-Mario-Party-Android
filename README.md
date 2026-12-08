@@ -12,11 +12,11 @@ Experimental Android compatibility and porting research for **Mario Party Supers
 
 ## Current status
 
-- Android ARM64 diagnostic shell: builds and has been installed by the project owner.
-- JNI device diagnostics and Vulkan physical-device probe: implemented; CI build succeeded.
-- NSP document picker: implemented; selected URI and file name are remembered. This is selection only, not a game loader.
-- Mario Party Superstars title profile: documented.
-- Nintendo Switch runtime, game execution, and NVN-to-Android graphics backend: not implemented.
+- Android ARM64 shell, JNI diagnostics, Vulkan physical-device probe, and a Vulkan clear-frame/swapchain test are implemented.
+- NSP document selection and PFS0 package-table inspection are implemented.
+- Stage 9 adds driver ZIP and ARM64 ELF `.so` import as private, staged file storage with size and ELF architecture validation.
+- Imported driver libraries are not dynamically loaded or activated.
+- No Nintendo Switch game runtime, NVN graphics translation, or game execution is implemented.
 
 ## Technical reality
 
@@ -29,10 +29,12 @@ This repository contains original code and documentation only. Do not commit gam
 ## Roadmap
 
 1. Android ARM64 shell and reproducible CI — complete.
-2. Device/JNI/Vulkan diagnostics — implemented; physical-device report still needs confirmation.
-3. Correct Mario Party Superstars title profile — documented.
-4. NSP file selection — implemented; not parsed or executed.
-5. Android Vulkan presentation prototype — next technical milestone.
-6. Investigate runtime and platform compatibility only after graphics prototype validation.
+2. Device/JNI/Vulkan diagnostics — implemented.
+3. Mario Party Superstars title profile — documented.
+4. NSP file selection and PFS0 metadata inspection — implemented.
+5. Vulkan Android surface/swapchain clear-frame test — implemented; CI success does not by itself prove device-side compatibility.
+6. Driver ZIP / ARM64 `.so` staging — implemented in Stage 9.
+7. Evaluate legally distributable emulator-runtime integration and platform interfaces — pending.
+8. NVN graphics translation, CPU, audio, controls, and platform services — not implemented.
 
 A successful APK build or selecting an NSP file is not evidence that the game itself runs.

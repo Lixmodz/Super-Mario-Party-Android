@@ -18,9 +18,12 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.io.File
 import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.zip.ZipInputStream
 
 class MainActivity : Activity() {
     private external fun nativeStatus(): String
@@ -32,12 +35,18 @@ class MainActivity : Activity() {
     private lateinit var reportView: TextView
     private lateinit var renderStatusView: TextView
     private lateinit var nspAnalysisView: TextView
+    private lateinit var driverStatusView: TextView
 
     companion object {
         private const val REQUEST_OPEN_NSP = 4101
+        private const val REQUEST_OPEN_DRIVER_ZIP = 4102
+        private const val REQUEST_OPEN_DRIVER_SO = 4103
         private const val PREFS_NAME = "game_selection"
         private const val KEY_NSP_URI = "selected_nsp_uri"
         private const val KEY_NSP_NAME = "selected_nsp_name"
+        private const val DRIVER_PREFS = "driver_imports"
+        private const val MAX_DRIVER_BYTES = 128L * 1024L * 1024L
+        private const val MAX_ZIP_BYTES = 256L * 1024L * 1024L
 
         init {
             System.loadLibrary("smp_native")
@@ -94,8 +103,29 @@ class MainActivity : Activity() {
         content.addView(nspAnalysisView)
 
         content.addView(TextView(this).apply {
+            text = "Graphics drivers"
+            textSize = 18f
+            setPadding(0, 8, 0, 6)
+        })
+        content.addView(Button(this).apply {
+            text = "Import driver ZIP"
+            setOnClickListener { openDriverPicker(true) }
+        })
+        content.addView(Button(this).apply {
+            text = "Import ARM64 .so driver"
+            setOnClickListener { openDriverPicker(false) }
+        })
+        driverStatusView = TextView(this).apply {
             textSize = 13f
-            text = "File selection only: this build remembers the selected document. It does not parse, decrypt, load, or execute the game. The Switch runtime and NVN graphics backend are not implemented."
+            setPadding(0, 8, 0, 16)
+            text = savedDriverDescription()
+            setTextIsSelectable(true)
+        }
+        content.addView(driverStatusView)
+
+        content.addView(TextView(this).apply {
+            textSize = 13f
+            text = "Stage 9: driver files are validated and staged in private storage only. They are not loaded or activated. No game runtime or execution is included."
             setPadding(0, 0, 0, 20)
         })
 
@@ -162,6 +192,17 @@ class MainActivity : Activity() {
         setContentView(ScrollView(this).apply { addView(content) })
     }
 
+    private fun openDriverPicker(zip: Boolean) {
+        val request = if (zip) REQUEST_OPEN_DRIVER_ZIP else REQUEST_OPEN_DRIVER_SO
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = if (zip) "application/zip" else "application/octet-stream"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, request)
+    }
+
     private fun openNspPicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -175,7 +216,14 @@ class MainActivity : Activity() {
     @Deprecated("Uses the platform document picker for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_OPEN_NSP || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
+
+        if (requestCode == REQUEST_OPEN_DRIVER_ZIP || requestCode == REQUEST_OPEN_DRIVER_SO) {
+            val driverUri = data?.data ?: return
+            importDriverDocument(driverUri, requestCode == REQUEST_OPEN_DRIVER_ZIP)
+            return
+        }
+        if (requestCode != REQUEST_OPEN_NSP) return
 
         val uri = data?.data ?: return
         val name = queryDisplayName(uri) ?: uri.lastPathSegment ?: "selected-file.nsp"
@@ -205,6 +253,117 @@ class MainActivity : Activity() {
         selectedNspView.text = formatNspDescription(name, size)
         refreshReport()
         android.widget.Toast.makeText(this, "NSP document selected.", android.widget.Toast.LENGTH_SHORT).show()
+    }
+
+    private fun importDriverDocument(uri: Uri, zip: Boolean) {
+        driverStatusView.text = "Validating selected driver…"
+        Thread {
+            val result = try {
+                val driverDir = File(filesDir, "drivers/imported")
+                if (!driverDir.exists() && !driverDir.mkdirs()) {
+                    throw IllegalStateException("Could not create private driver storage.")
+                }
+                val imported = ArrayList<String>()
+                if (zip) {
+                    var expandedTotal = 0L
+                    var entryCount = 0
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        ZipInputStream(input).use { zipInput ->
+                            while (true) {
+                                val entry = zipInput.nextEntry ?: break
+                                entryCount++
+                                require(entryCount <= 128) { "ZIP contains too many entries." }
+                                if (!entry.isDirectory && entry.name.lowercase().endsWith(".so")) {
+                                    val baseName = entry.name.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._+-]"), "_")
+                                    val safeName = if (baseName.endsWith(".so") && baseName.length > 3) baseName else "driver_" + entryCount + ".so"
+                                    val output = File(driverDir, "zip_" + System.currentTimeMillis() + "_" + entryCount + "_" + safeName)
+                                    var written = 0L
+                                    try {
+                                        FileOutputStream(output).use { stream ->
+                                            val buffer = ByteArray(64 * 1024)
+                                            while (true) {
+                                                val count = zipInput.read(buffer)
+                                                if (count < 0) break
+                                                written += count
+                                                expandedTotal += count
+                                                require(written <= MAX_DRIVER_BYTES && expandedTotal <= MAX_ZIP_BYTES) {
+                                                    "ZIP expanded size exceeds the safety limit."
+                                                }
+                                                stream.write(buffer, 0, count)
+                                            }
+                                        }
+                                        if (isArm64Elf(output)) imported.add(output.name) else output.delete()
+                                    } catch (e: Exception) {
+                                        output.delete()
+                                        throw e
+                                    }
+                                }
+                                zipInput.closeEntry()
+                            }
+                        }
+                    } ?: throw IllegalArgumentException("Android could not open the ZIP.")
+                    require(imported.isNotEmpty()) { "ZIP contains no valid ARM64 ELF .so driver." }
+                } else {
+                    val output = File(driverDir, "single_" + System.currentTimeMillis() + "_driver.so")
+                    try {
+                        contentResolver.openInputStream(uri)?.use { input ->
+                            FileOutputStream(output).use { stream ->
+                                val buffer = ByteArray(64 * 1024)
+                                var total = 0L
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    total += count
+                                    require(total <= MAX_DRIVER_BYTES) { "Driver exceeds the 128 MB import limit." }
+                                    stream.write(buffer, 0, count)
+                                }
+                            }
+                        } ?: throw IllegalArgumentException("Android could not open the selected .so.")
+                        require(isArm64Elf(output)) { "The file is not a valid 64-bit little-endian ARM64 ELF library." }
+                        imported.add(output.name)
+                    } catch (e: Exception) {
+                        output.delete()
+                        throw e
+                    }
+                }
+                val prefs = getSharedPreferences(DRIVER_PREFS, MODE_PRIVATE)
+                val names = prefs.getStringSet("imported_names", emptySet())?.toMutableSet() ?: mutableSetOf()
+                names.addAll(imported)
+                prefs.edit().putStringSet("imported_names", names).apply()
+                "Imported " + imported.size + " ARM64 driver file(s):\n" +
+                    imported.joinToString("\n") + "\nStored in app-private storage. Not loaded or activated."
+            } catch (e: Exception) {
+                "Driver import failed: " + (e.message ?: e.javaClass.simpleName)
+            }
+            runOnUiThread { driverStatusView.text = result }
+        }.start()
+    }
+
+    private fun isArm64Elf(file: File): Boolean {
+        if (!file.isFile || file.length() < 20L) return false
+        val header = ByteArray(20)
+        FileInputStream(file).use { input ->
+            if (input.read(header) != header.size) return false
+        }
+        val elfMagic = header[0] == 0x7f.toByte() &&
+            header[1] == 'E'.code.toByte() &&
+            header[2] == 'L'.code.toByte() &&
+            header[3] == 'F'.code.toByte()
+        val is64Bit = header[4] == 2.toByte()
+        val isLittleEndian = header[5] == 1.toByte()
+        val machine = (header[18].toInt() and 0xff) or ((header[19].toInt() and 0xff) shl 8)
+        return elfMagic && is64Bit && isLittleEndian && machine == 183
+    }
+
+    private fun savedDriverDescription(): String {
+        val names = getSharedPreferences(DRIVER_PREFS, MODE_PRIVATE)
+            .getStringSet("imported_names", emptySet()) ?: emptySet()
+        return if (names.isEmpty()) {
+            "No drivers imported. ZIP and ARM64 .so files can be staged here."
+        } else {
+            "Imported driver files (" + names.size + "):\n" +
+                names.sorted().joinToString("\n") + "\nStatus: staged only; not active."
+        }
     }
 
     private fun readAt(channel: java.nio.channels.FileChannel, offset: Long, length: Int): ByteArray {

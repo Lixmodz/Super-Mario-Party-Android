@@ -574,3 +574,19 @@ Java_com_lixmodz_supermarioparty_MainActivity_nativeRenderFrame(
     cleanup();
     return resultText(report.str());
 }
+
+
+// Stage 11: stable runtime ABI contract probe. This is intentionally a
+// capability/status stub until a complete, license-compatible emulator core
+// is integrated. It does not load arbitrary shared libraries or execute ROMs.
+extern "C"
+JNIEXPORT jstring JNICALL
+Java_com_lixmodz_supermarioparty_MainActivity_nativeRuntimeStatus(
+        JNIEnv* env, jobject /* this */) {
+    return env->NewStringUTF(
+        "Runtime ABI contract: v1 (interface groundwork compiled)."
+        "\nCore backend: NOT LINKED."
+        "\nGame launch: UNAVAILABLE."
+        "\nNext integration gate: audited ARM64 emulator core + Android JNI lifecycle + renderer bridge."
+    );
+}

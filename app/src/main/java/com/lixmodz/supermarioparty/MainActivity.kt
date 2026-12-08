@@ -31,6 +31,7 @@ class MainActivity : Activity() {
     private external fun nativeArchitecture(): String
     private external fun nativeVulkanProbe(): String
     private external fun nativeRenderFrame(surface: android.view.Surface): String
+    private external fun nativeRuntimeStatus(): String
 
     private lateinit var selectedNspView: TextView
     private lateinit var reportView: TextView
@@ -115,7 +116,7 @@ class MainActivity : Activity() {
         gameRuntimeStatusView = TextView(this).apply {
             textSize = 13f
             setPadding(0, 6, 0, 16)
-            text = if (hasSelectedNsp()) "NSP selected • Runtime not installed" else "Select an NSP to enable JUGAR"
+            text = if (hasSelectedNsp()) nativeRuntimeStatus() else "Select an NSP to enable JUGAR"
             setTextIsSelectable(true)
         }
         content.addView(gameRuntimeStatusView)
@@ -233,7 +234,7 @@ class MainActivity : Activity() {
             gameRuntimeStatusView.text = "Select an NSP first."
             return
         }
-        gameRuntimeStatusView.text = "Launch blocked: compatible Nintendo Switch runtime is not integrated yet."
+        gameRuntimeStatusView.text = nativeRuntimeStatus()
         android.app.AlertDialog.Builder(this)
             .setTitle("Runtime not ready")
             .setMessage(

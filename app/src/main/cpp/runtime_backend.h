@@ -1,0 +1,38 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+
+// Stable boundary between the Android launcher and a future, separately
+// audited Nintendo Switch emulation core. No implementation is bundled yet.
+#define SMP_RUNTIME_ABI_VERSION 1u
+
+enum SmpRuntimeResult : std::int32_t {
+    SMP_RUNTIME_OK = 0,
+    SMP_RUNTIME_UNAVAILABLE = -1,
+    SMP_RUNTIME_BAD_ABI = -2,
+    SMP_RUNTIME_INVALID_REQUEST = -3,
+    SMP_RUNTIME_FAILED = -4
+};
+
+struct SmpRuntimeLaunchRequestV1 {
+    std::uint32_t struct_size;
+    const char* content_uri;  // Android-granted document URI; no filesystem assumption.
+    void* android_surface;    // Borrowed native surface bridge, owned by caller.
+    std::uint32_t flags;
+};
+
+struct SmpRuntimeApiV1 {
+    std::uint32_t abi_version;
+    std::uint32_t struct_size;
+    const char* (*backend_name)();
+    std::int32_t (*probe)(char* message, std::size_t message_capacity);
+    std::int32_t (*launch)(const SmpRuntimeLaunchRequestV1* request);
+    void (*request_stop)();
+};
+
+// Future core integration must export:
+// extern "C" const SmpRuntimeApiV1* smp_runtime_get_api_v1();
+//
+// The launcher must verify ABI version, struct size, required callbacks,
+// Android ABI, and license notices before any backend can be used.

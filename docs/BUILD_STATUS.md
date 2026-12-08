@@ -31,6 +31,14 @@
 - Persistent selected-NSP state controls the button after app restart.
 - Pressing JUGAR clearly reports that the Switch runtime is not integrated; it does not fake game execution.
 
+## Milestone 11 — Runtime ABI and upstream core audit
+
+**Implemented in source; awaiting CI build. No emulator core is linked.**
+
+- Added a versioned C ABI contract for runtime identity, capability probing, launch requests, Android content URIs, presentation surface handoff, and stop requests.
+- Added a native runtime status probe; it reports that no core is linked and game launch is unavailable.
+- Audited Android ARM64 source candidates. Lemon is a relevant Adreno-oriented Android-only project; Eden and OpenSw are additional GPLv3-or-later candidates. A full source-level integration and license review is required; a standalone shared library is not a runtime.
+
 ## Not implemented
 
 - Nintendo Switch runtime/emulator integrated into this app.

@@ -6,4 +6,5 @@ add_library(smp_native SHARED native_bridge.cpp runtime_loader.cpp runtime_launc
 find_library(log-lib log)
 find_library(vulkan-lib vulkan)
 find_library(android-lib android)
-target_link_libraries(smp_native ${log-lib} ${vulkan-lib} ${android-lib})
+find_library(dl-lib dl)
+target_link_libraries(smp_native ${log-lib} ${vulkan-lib} ${android-lib} ${dl-lib})

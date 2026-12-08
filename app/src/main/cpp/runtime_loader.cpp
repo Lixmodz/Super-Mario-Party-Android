@@ -48,7 +48,7 @@ Java_com_lixmodz_supermarioparty_MainActivity_nativeRuntimeStatus(
 
     char detail[512] = {};
     const int result = api->probe(detail, sizeof(detail));
-    detail[sizeof(detail) - 1] = '\\0';
+    detail[sizeof(detail) - 1] = '\0';
     char report[1024] = {};
     std::snprintf(report, sizeof(report),
         "Runtime loader: backend discovered.\nBackend: %s\nProbe result: %d\n%s\n"

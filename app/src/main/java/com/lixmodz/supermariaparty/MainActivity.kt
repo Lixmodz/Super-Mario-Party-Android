@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     private external fun nativeRenderFrame(surface: android.view.Surface): String
     private external fun nativeRuntimeStatus(): String
     private external fun nativeRuntimeLaunch(contentUri: String, surface: android.view.Surface): String
+    private external fun nativeRuntimeStop()
     private var runtimeSurface: android.view.Surface? = null
 
     private lateinit var selectedNspView: TextView
@@ -231,6 +232,12 @@ class MainActivity : Activity() {
     private fun hasSelectedNsp(): Boolean {
         return !getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
             .getString(KEY_NSP_URI, null).isNullOrBlank()
+    }
+
+    override fun onDestroy() {
+        nativeRuntimeStop()
+        runtimeSurface = null
+        super.onDestroy()
     }
 
     private fun requestGameLaunch() {

@@ -1,34 +1,35 @@
-# Build status
+# Build status — Mario Party Superstars Android
 
 ## Milestone 1 — Android ARM64 shell
 
-**Complete and installed by the project owner.** GitHub Actions run [48167872794](https://github.com/Lixmodz/Super-Mario-Party-Android/actions/runs/48167872794) completed successfully on 2026-12-08. The debug APK artifact was uploaded, and the owner confirmed that it installed successfully on the target Android device.
-
-Verified in the APK archive:
-- Android manifest is present.
-- DEX bytecode is present.
-- ARM64 native library `lib/arm64-v8a/libsmp_native.so` is present.
-
-This is a diagnostic shell, not a playable game port.
+**Complete and installed by the project owner.** GitHub Actions run [48167872794](https://github.com/Lixmodz/Super-Mario-Party-Android/actions/runs/48167872794) completed successfully. The debug APK contains the Android manifest, DEX bytecode, and ARM64 JNI library.
 
 ## Milestone 2 — Device and graphics diagnostics
 
-**Implementation added; CI build pending.** The app reports:
-- Android version, manufacturer/model, and supported ABIs.
-- JNI load status and native compile-time architecture.
-- Screen dimensions and reported OpenGL ES version.
-- Android package-manager Vulkan hardware feature flags.
-- Total and currently available system memory.
-- A refresh action and a copy-diagnostics action.
+**Implemented and CI verified.** The app reports Android version, model, ABIs, screen dimensions, OpenGL ES information, memory, JNI status, and Vulkan physical-device enumeration.
 
-The Vulkan feature flags are Android feature declarations; they are not a Vulkan benchmark and do not identify a specific driver or guarantee NVN compatibility.
+## Milestone 3 — Native Vulkan probe
+
+**CI build succeeded** in [run 48169257784](https://github.com/Lixmodz/Super-Mario-Party-Android/actions/runs/48169257784). The native probe attempts to create a Vulkan instance and enumerate physical devices. Device-side output should still be checked from the owner's phone.
+
+## Milestone 4 — NSP document selection
+
+**Implemented and CI verified** in [run 48169933919](https://github.com/Lixmodz/Super-Mario-Party-Android/actions/runs/48169933919). The app can open Android's document picker, restrict selection by the `.nsp` filename extension, display the file name/size, and remember the document URI when the provider supports persistent permission.
+
+This is not a full import, NSP parser, loader, decryptor, or game launcher. The file remains a user-selected document.
+
+## Milestone 5 — Correct game profile
+
+**Documented and reflected in the app UI.** The target is Mario Party Superstars, title ID `01006FE013472000`, not Super Mario Party (2018).
+
+Public profile data reports Bezel Engine 1.55 and NVN, with a large shader workload. The published gameplay test cited in the feasibility notes was on a Mac host; it is not an Android test.
 
 ## Not implemented
 
-- Nintendo Switch game runtime or emulator.
-- NSP parsing/loading.
-- NVN graphics translation/backend.
-- Game audio, input, save/platform services.
-- Launching or playing Super Mario Party.
+- Nintendo Switch game runtime/emulator integrated into this app.
+- NSP parsing/loading or game execution.
+- NVN graphics translation/backend for Android.
+- Game audio, controller/motion input, save/platform services.
+- Playable Mario Party Superstars build.
 
-A successful APK build is not evidence that the game itself runs.
+A successful APK build proves only that the Android application compiles.

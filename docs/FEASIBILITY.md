@@ -1,39 +1,47 @@
-# Technical Feasibility
+# Technical Feasibility — Mario Party Superstars
 
-## Verified title profile
+## Correct target profile
 
-The public nxnative game profile for title ID `010036B0034E4000` identifies Super Mario Party as using NintendoWare Bezel Engine 1.21.1, NVN graphics, and Nintendo SDK 9.4.0. It records a startup heap request of approximately 3.14 GiB in the standard 4 GiB address layout and 11,201 generated shader pipelines in its documented Mac development run.
+The project targets **Mario Party Superstars**, Nintendo Switch title ID `01006FE013472000`. It does not target Super Mario Party (2018), which is a different game.
 
-The same profile reports smoke coverage on a Mac host for player setup, intro/title flow, character selection, a save commit, and movement at Party Plaza. It explicitly says the base game alone, boards, minigames, motion controls, and multiplayer remain untested. These are upstream profile claims, not tests performed by this Android project.
+The public game profile at https://github.com/cheemu21/plumber-racer-2/tree/843170ac3e7068d0a096acc9694aea478cc8873b/dm/games/01006FE013472000 reports:
 
-Source: https://github.com/seedds/nxnative/tree/main/dm/games/010036B0034E4000
+- Update 1.1.1 and Nintendo SDK 11.4.3.
+- NintendoWare Bezel Engine 1.55 by NDcube.
+- NVN graphics API.
+- 126 NRO modules for boards and minigames.
+- Approximately 82,790 shaders and 140,036 shader pairs.
+- About 2.69 GB of RomFS files.
+- A reported 3.14 GB game heap in a 4 GB address layout.
+
+That profile describes a gameplay smoke test on an Apple M6 Mac host: title flow, Party Plaza, one board, and two minigames. It explicitly leaves other boards/modes, most minigames, local/online play, and iPhone testing unverified. These are upstream claims, not tests performed by this Android project.
 
 ## Android implications
 
-- The title is not a conventional Android game and does not have an Android build in this repository.
-- An Android implementation needs a compatible host for the title's platform services and a graphics path that can translate/replay NVN workloads through a supported Android graphics backend.
-- Audio, controller/touch input, motion features, save behavior, memory layout, and shader/pipeline handling each need independent validation.
-- A successful ARM64 APK build proves only that the Android shell and its own native library compile. It does not prove that the game's code can execute.
+- A native Android ARM64 shell is not itself a Nintendo Switch runtime.
+- The title uses NVN, so an Android port needs a working graphics translation or compatible reimplementation path. Android Vulkan device enumeration alone does not provide that.
+- The reported shader and module counts make graphics pipeline handling and dynamic module loading significant engineering tasks.
+- Memory, audio, controller/touch input, motion-related behavior, save data, and platform services need separate implementations and physical-device tests.
+- Mac gameplay results cannot be used to claim Android compatibility.
 
-## Current finding
+## Current project state
 
-The Android shell and JNI bridge are infrastructure only. They do not load or execute the Nintendo Switch game. No game loader, platform-service implementation, NVN graphics backend, or game runtime is present in this repository.
-
-A playable port requires a verified path for the title's compiled code, graphics API, audio, input, operating-system services, and other dependencies. No compatibility claim is made until each subsystem has a working prototype.
+The app has an Android shell, JNI diagnostics, a native Vulkan device-enumeration probe, and a document picker that remembers a selected NSP URI. The app does not parse or execute the NSP. No Nintendo Switch runtime, game loader, NVN backend, or game platform-service layer is present.
 
 ## Milestones
 
 - [x] Build the ARM64 Android shell in GitHub Actions.
-- [ ] Install and run the shell on the target Android device.
-- [ ] Confirm native library loading on a physical device.
-- [x] Add JNI and device diagnostics to the shell (CI build pending).
-- [x] Identify the title's documented engine and platform dependencies.
-- [ ] Prototype an Android graphics/presentation backend.
+- [x] Add JNI and device diagnostics.
+- [x] Add a native Vulkan physical-device probe (CI verified; device output pending).
+- [x] Add NSP document selection (not parsing or execution).
+- [x] Correctly identify Mario Party Superstars and document its public technical profile.
+- [ ] Prototype an Android Vulkan presentation surface.
+- [ ] Validate rendering on a physical Adreno device.
+- [ ] Investigate an original, legally distributable runtime architecture and platform-service requirements.
 - [ ] Prototype audio and controller/touch input.
-- [ ] Validate platform services, saves, and memory behavior.
-- [ ] Measure performance and stability on real devices.
-- [ ] Reassess whether a complete playable implementation is feasible.
+- [ ] Validate memory behavior, stability, and performance on real devices.
+- [ ] Reassess complete playability only after subsystem prototypes work.
 
 ## Acceptance criteria
 
-A milestone is complete only when there is a reproducible build or test result, logs, and documented limitations. A file picker or successful APK installation is not evidence that the game itself runs.
+A milestone is complete only with a reproducible build or physical-device test and documented limitations. File selection, successful APK installation, or Vulkan enumeration alone does not mean the game runs.

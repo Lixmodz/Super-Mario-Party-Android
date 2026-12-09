@@ -148,6 +148,12 @@ cloud.write_text("""<vector xmlns:android="http://schemas.android.com/apk/res/an
 </vector>
 """, encoding="utf-8")
 
+# Use the same smiling purple cloud for the Android launcher icon and round icon.
+manifest_text = manifest.read_text(encoding="utf-8")
+manifest_text = manifest_text.replace('android:icon="@mipmap/ic_launcher"', 'android:icon="@drawable/ic_nubecita_cloud"')
+manifest_text = manifest_text.replace('android:roundIcon="@mipmap/ic_launcher_round"', 'android:roundIcon="@drawable/ic_nubecita_cloud"')
+manifest.write_text(manifest_text, encoding="utf-8")
+
 # Append localized UI labels for the three exposed settings categories.
 strings_text = strings.read_text(encoding="utf-8")
 if 'name="nubecita_advanced"' not in strings_text:

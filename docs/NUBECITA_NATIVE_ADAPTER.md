@@ -58,3 +58,15 @@ Reviewed `runtime_host_adapter.cpp` and the Activity's SurfaceHolder/lifecycle w
 ### Gate
 
 Do not advertise the session lifecycle as production-safe until upstream event constants are confirmed, callbacks are serialized without holding the state mutex, failed-start cleanup is transactional, and a join/reap strategy is tested. No gameplay/runtime completeness claim is made by this audit.
+
+
+## Stage 26 — Upstream packaging and license boundary
+
+Reviewed the pinned companion repository's Android integration notes at commit `663e598b3c9381410eae6ba66be1afe7dbf587ce`.
+
+- The upstream Android README identifies nxnative as MIT, but explicitly states that its default Android build includes the LSFG component under GPL-3.0-or-later and therefore the resulting APK is GPL-3.0-or-later as a whole.
+- Upstream documents `-PnxLsfg=false` as a build without that component. This is a build configuration option, not proof that every transitive dependency or copied source is license-compatible; notices and source obligations still require a complete audit.
+- The current Super-Mario-Party-Android CI builds its own app and copies the per-title host output. It must not silently inherit upstream's default LSFG binary or claim the project remains under a permissive license without checking what is actually packaged.
+- Before distributing an integrated APK, record the exact upstream revision, enumerate packaged native libraries, preserve required notices, identify the effective license for the combined binary, and publish corresponding source/offer obligations where required. User-local testing artifacts and public redistribution should be treated separately.
+
+**Stage 26 outcome:** a concrete distribution blocker and an upstream-supported build switch identified. No license conclusion for the combined project is asserted; no APK was rebuilt in this stage.

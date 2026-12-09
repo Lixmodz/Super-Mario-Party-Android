@@ -35,6 +35,10 @@ class MainActivity : Activity() {
     private external fun nativeRuntimeStatus(): String
     private external fun nativeRuntimeLaunch(contentUri: String, surface: android.view.Surface): String
     private external fun nativeRuntimeStop()
+    // NUBECITA Native host bridge: used only with a validated pack and ARM64 host.
+    private external fun nativeHostStart(hostLibraryPath: String, preparedPackDirectory: String, surface: android.view.Surface?): String
+    private external fun nativeHostSetWindow(surface: android.view.Surface?): String
+    private external fun nativeHostLifecycle(event: Int): String
     private var runtimeSurface: android.view.Surface? = null
 
     private lateinit var selectedNspView: TextView
@@ -179,6 +183,7 @@ class MainActivity : Activity() {
         renderSurface.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) {
                 runtimeSurface = holder.surface
+                nativeHostSetWindow(holder.surface)
                 renderStatusView.text = "Creating Vulkan swapchain and drawing test frame…"
                 renderStatusView.text = nativeRenderFrame(holder.surface)
             }
@@ -187,6 +192,7 @@ class MainActivity : Activity() {
                     "\\nSurface dimensions: ${width} × ${height}px"
             }
             override fun surfaceDestroyed(holder: SurfaceHolder) {
+                nativeHostSetWindow(null)
                 runtimeSurface = null
                 renderStatusView.text = "Render surface released."
             }
@@ -234,7 +240,28 @@ class MainActivity : Activity() {
             .getString(KEY_NSP_URI, null).isNullOrBlank()
     }
 
+    override fun onStart() {
+        super.onStart()
+        nativeHostLifecycle(2)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        nativeHostLifecycle(3)
+    }
+
+    override fun onPause() {
+        nativeHostLifecycle(0)
+        super.onPause()
+    }
+
+    override fun onStop() {
+        nativeHostLifecycle(1)
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        nativeHostSetWindow(null)
         nativeRuntimeStop()
         runtimeSurface = null
         super.onDestroy()

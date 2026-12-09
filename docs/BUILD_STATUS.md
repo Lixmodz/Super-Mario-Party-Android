@@ -38,3 +38,16 @@
 - User-provided system files and game content must be configured within this app; nothing protected is bundled.
 
 A successful build proves that the APK compiled and contains the native engine library. Only an on-device game test can confirm actual playability and performance.
+
+## Milestone 19–20 — NUBECITA ARM64 host + debug APK CI (2026-12-09)
+
+**CI succeeded for commit 3d1238dfaeddca5bc35268cbd3384b999a0ed920.** Workflow run 48305927742 completed successfully and published artifact `super-mario-party-android-debug` (5,300,399 bytes; expires 2027-03-09).
+
+- The pinned Nube-native source checkout completed.
+- Native IPC transport test passed.
+- Android SDK setup and component installation passed.
+- Title-specific ARM64 host build passed; exported host entry points were checked by the workflow.
+- Gradle debug APK build and artifact upload passed.
+- Pull request #2 is still open, mergeable, and has a clean merge state; it has not been merged.
+
+**Scope caveat:** this CI result proves reproducible compilation and packaging of the debug APK and title-specific host. It does not prove that the NUBECITA host is a compatible implementation of the app's experimental `SmpRuntimeApiV1`, nor that the title is playable. The adapter document remains authoritative: graphics currently described upstream are limited and device/game validation is still outstanding.

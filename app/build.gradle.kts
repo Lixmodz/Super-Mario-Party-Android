@@ -1,9 +1,9 @@
-val nubeNativeRoot = project.findProperty("nubeNativeRoot")?.toString() ?: ""
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+val nubeNativeRoot = project.findProperty("nubeNativeRoot")?.toString() ?: ""
 
 android {
     namespace = "com.lixmodz.supermarioparty"

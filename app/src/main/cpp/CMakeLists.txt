@@ -1,6 +1,13 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(smp_native)
 
+# Optional upstream NSP/XCI -> .nup importer. CI supplies a pinned Nube-native checkout.
+if(NUBE_NATIVE_ROOT AND EXISTS "${NUBE_NATIVE_ROOT}/dm/peanuts/import/CMakeLists.txt")
+    add_subdirectory(${NUBE_NATIVE_ROOT}/dm/peanuts/import ${CMAKE_CURRENT_BINARY_DIR}/nximport)
+else()
+    message(WARNING "NUBE_NATIVE_ROOT is unset; NSP/XCI package importer will not be built.")
+endif()
+
 add_library(smp_native SHARED native_bridge.cpp runtime_loader.cpp runtime_launch.cpp runtime_ipc_protocol.cpp runtime_ipc_transport.cpp runtime_host_adapter.cpp)
 
 find_library(log-lib log)

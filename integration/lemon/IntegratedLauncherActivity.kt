@@ -306,9 +306,12 @@ class IntegratedLauncherActivity : Activity() {
             chooseGame()
             return
         }
+        // Match Lemon's own Game.launchIntent contract: ACTION_VIEW + the SAF URI.
+        // EmulationFragment resolves this URI through GameHelper.getGame(); without the
+        // VIEW action the Activity opens but its game argument remains null ("no game").
         val launch = Intent(Intent.ACTION_VIEW).apply {
             setClass(this@IntegratedLauncherActivity, EmulationActivity::class.java)
-            setDataAndType(uri, "application/octet-stream")
+            data = uri
             clipData = ClipData.newUri(contentResolver, name, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }

@@ -322,7 +322,7 @@ class MainActivity : Activity() {
             val status = try {
                 val importDir = File(filesDir, "imports")
                 if (!importDir.exists() && !importDir.mkdirs()) throw IllegalStateException("Could not create private import storage.")
-                val expectedSize = queryFileSize(uri)
+                val expectedSize = queryFileSize(uri) ?: -1L
                 val available = android.os.StatFs(importDir.absolutePath).availableBytes
                 if (expectedSize > 0L && available < expectedSize + 64L * 1024L * 1024L)
                     throw IllegalStateException("Not enough free storage for a safe copy.")

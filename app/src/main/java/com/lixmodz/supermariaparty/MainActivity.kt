@@ -56,6 +56,7 @@ class MainActivity : Activity() {
         private const val PREFS_NAME = "game_selection"
         private const val KEY_NSP_URI = "selected_nsp_uri"
         private const val KEY_NSP_NAME = "selected_nsp_name"
+        private const val KEY_NSP_STAGED_PATH = "selected_nsp_staged_path"
         private const val DRIVER_PREFS = "driver_imports"
         private const val MAX_DRIVER_BYTES = 128L * 1024L * 1024L
         private const val MAX_ZIP_BYTES = 256L * 1024L * 1024L
@@ -132,6 +133,11 @@ class MainActivity : Activity() {
         content.addView(Button(this).apply {
             text = "Analyze NSP / XCI container"
             setOnClickListener { analyzeSelectedNsp() }
+        })
+
+        content.addView(Button(this).apply {
+            text = "Copy game to private storage"
+            setOnClickListener { stageSelectedGameDocument() }
         })
         nspAnalysisView = TextView(this).apply {
             textSize = 13f
@@ -294,6 +300,59 @@ class MainActivity : Activity() {
             }
             runOnUiThread {
                 gameRuntimeStatusView.text = result
+                playButton.isEnabled = hasSelectedNsp()
+            }
+        }.start()
+    }
+
+    // Copies the SAF document into app-private storage for a later native import step.
+    private fun stageSelectedGameDocument() {
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val uriText = prefs.getString(KEY_NSP_URI, null)
+        val name = prefs.getString(KEY_NSP_NAME, null) ?: "selected-game.nsp"
+        if (uriText.isNullOrBlank() || !uriText.startsWith("content://")) {
+            gameRuntimeStatusView.text = "Select an NSP or XCI document first."
+            return
+        }
+        val uri = Uri.parse(uriText)
+        gameRuntimeStatusView.text = "Copying game document into private storage…"
+        playButton.isEnabled = false
+        Thread {
+            var temporary: File? = null
+            val status = try {
+                val importDir = File(filesDir, "imports")
+                if (!importDir.exists() && !importDir.mkdirs()) throw IllegalStateException("Could not create private import storage.")
+                val expectedSize = queryFileSize(uri)
+                val available = android.os.StatFs(importDir.absolutePath).availableBytes
+                if (expectedSize > 0L && available < expectedSize + 64L * 1024L * 1024L)
+                    throw IllegalStateException("Not enough free storage for a safe copy.")
+                val extension = if (name.lowercase().endsWith(".xci")) ".xci" else ".nsp"
+                val target = File(importDir, "game_${System.currentTimeMillis()}$extension")
+                temporary = File(importDir, target.name + ".partial")
+                var copied = 0L
+                contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(temporary!!).use { output ->
+                        val buffer = ByteArray(1024 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            copied += count
+                        }
+                        output.fd.sync()
+                    }
+                } ?: throw IllegalStateException("Android could not open the selected document.")
+                if (copied == 0L || (expectedSize > 0L && copied != expectedSize))
+                    throw IllegalStateException("Copied size does not match the selected document.")
+                if (!temporary!!.renameTo(target)) throw IllegalStateException("Could not finalize the private game copy.")
+                prefs.edit().putString(KEY_NSP_STAGED_PATH, target.absolutePath).apply()
+                "Private copy ready: ${target.name} (${copied / (1024 * 1024)} MiB). Native import and preparation are still required."
+            } catch (e: Exception) {
+                temporary?.delete()
+                "Private copy failed: ${e.message ?: e.javaClass.simpleName}"
+            }
+            runOnUiThread {
+                gameRuntimeStatusView.text = status
                 playButton.isEnabled = hasSelectedNsp()
             }
         }.start()

@@ -8,6 +8,11 @@ import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.Gravity
 import android.view.ViewGroup
+import android.widget.Toast
+import android.graphics.Typeface
+import android.content.res.ColorStateList
+import java.io.File
+import java.io.FileOutputStream
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -19,6 +24,7 @@ class IntegratedLauncherActivity : Activity() {
     private var selectedUri: Uri? = null
     private lateinit var selectedLabel: TextView
     private lateinit var playButton: Button
+    private lateinit var driverStatus: TextView
     private val prefs by lazy { getSharedPreferences("integrated_launcher", MODE_PRIVATE) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,7 +50,7 @@ class IntegratedLauncherActivity : Activity() {
             letterSpacing = 0.06f
         }, matchWrap())
         root.addView(TextView(this).apply {
-            text = "Android · Motor de ejecución integrado"
+            text = "Android · Motor integrado"
             textSize = 14f
             setTextColor(Color.rgb(166, 184, 210))
             gravity = Gravity.CENTER
@@ -66,12 +72,26 @@ class IntegratedLauncherActivity : Activity() {
             startActivity(Intent(this, MainActivity::class.java))
         }, buttonLayout())
         root.addView(TextView(this).apply {
-            text = "Selecciona tu propio archivo del juego. Los ajustes del motor se administran dentro de esta aplicación.\n\nMotor de código abierto basado en Lemon / yuzu · GPL-3.0-or-later."
+            text = "Selecciona tu propio archivo del juego. Los ajustes del motor se administran dentro de esta aplicación.\n\nMotor de código abierto basado en yuzu · GPL-3.0-or-later."
             textSize = 12f
             setTextColor(Color.rgb(128, 148, 177))
             gravity = Gravity.CENTER
             setPadding(dp(8), dp(28), dp(8), 0)
         }, matchWrap())
+        driverStatus = TextView(this).apply {
+            text = prefs.getString(KEY_DRIVER_NAME, "Sin driver importado")
+            textSize = 12f
+            setTextColor(Color.rgb(190, 180, 220))
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(12), dp(8), dp(6))
+        }
+        root.addView(driverStatus, matchWrap())
+        val driverButton = makeButton("IMPORTAR DRIVER (ZIP / .SO)") { chooseDriver() }
+        driverButton.backgroundTintList = ColorStateList.valueOf(Color.rgb(183, 154, 255))
+        driverButton.setTextColor(Color.rgb(25, 15, 40))
+        driverButton.typeface = Typeface.DEFAULT_BOLD
+        val driverLayout = buttonLayout().apply { topMargin = dp(22) }
+        root.addView(driverButton, driverLayout)
         setContentView(root)
     }
 
@@ -98,8 +118,13 @@ class IntegratedLauncherActivity : Activity() {
     @Deprecated("Uses the platform document picker for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_GAME || resultCode != RESULT_OK) return
-        val uri = data?.data ?: return
+        if (resultCode != RESULT_OK || data?.data == null) return
+        if (requestCode == REQUEST_DRIVER) {
+            importDriver(data.data!!)
+            return
+        }
+        if (requestCode != REQUEST_GAME) return
+        val uri = data.data ?: return
         val name = displayName(uri)
         if (!name.endsWith(".nsp", true) && !name.endsWith(".xci", true)) {
             selectedLabel.text = "Selecciona un archivo NSP o XCI."
@@ -114,6 +139,52 @@ class IntegratedLauncherActivity : Activity() {
         prefs.edit().putString(KEY_URI, uri.toString()).apply()
         selectedLabel.text = "Archivo seleccionado:\n$name"
         playButton.isEnabled = true
+    }
+
+    private fun chooseDriver() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, REQUEST_DRIVER)
+    }
+
+    private fun importDriver(uri: Uri) {
+        val name = displayName(uri)
+        if (!name.endsWith(".zip", true) && !name.endsWith(".so", true)) {
+            Toast.makeText(this, "Elige un driver ZIP o una biblioteca .so", Toast.LENGTH_LONG).show()
+            return
+        }
+        Thread {
+            val result = runCatching {
+                val dir = File(filesDir, "drivers/imported")
+                if (!dir.exists() && !dir.mkdirs()) error("No se pudo crear la carpeta privada.")
+                val safeName = name.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120)
+                val destination = File(dir, "${System.currentTimeMillis()}_$safeName")
+                var total = 0L
+                contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(destination).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= 128L * 1024L * 1024L) { "Máximo permitido: 128 MB." }
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                } ?: error("Android no pudo abrir el documento.")
+                require(total > 0L) { "El archivo está vacío." }
+                prefs.edit().putString(KEY_DRIVER_NAME, "Driver guardado: $name").putString(KEY_DRIVER_PATH, destination.absolutePath).apply()
+                "Driver guardado: $name"
+            }.getOrElse { "Error al importar: ${it.message ?: "archivo inválido"}" }
+            runOnUiThread {
+                driverStatus.text = result
+                Toast.makeText(this, result, Toast.LENGTH_LONG).show()
+            }
+        }.start()
     }
 
     private fun launchSelectedGame() {
@@ -159,6 +230,9 @@ class IntegratedLauncherActivity : Activity() {
 
     companion object {
         private const val REQUEST_GAME = 7401
+        private const val REQUEST_DRIVER = 7402
         private const val KEY_URI = "selected_game_uri"
+        private const val KEY_DRIVER_NAME = "imported_driver_label"
+        private const val KEY_DRIVER_PATH = "imported_driver_path"
     }
 }

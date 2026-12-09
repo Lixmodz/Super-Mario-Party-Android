@@ -103,3 +103,15 @@ NUBECITA APK
 El código upstream nxnative declara MIT, pero la documentación Android upstream identifica componentes GPL-3.0-or-later (incluidos elementos del traductor/host según la configuración). Antes de redistribuir un APK combinado se debe revisar cada componente, conservar sus avisos y publicar el código fuente correspondiente conforme a sus licencias.
 
 NUBECITA no distribuirá NSP/XCI, prod.keys, firmware ni contenido protegido. La preparación usa exclusivamente archivos que aporte el usuario.
+
+
+## Pinned upstream and current implementation status
+
+The first upstream source pin is recorded in `upstream.lock`:
+- Repository: `https://github.com/igawa6/peanuts-native.git`
+- Version: `0.1.11`
+- Commit: `663e598b3c9381410eae6ba66be1afe7dbf587ce`
+
+Run `bash integration/native/fetch_and_audit.sh` to fetch that exact revision and verify that the Android launcher, host, on-device packer, ARM64 rewriter, Vulkan shader builder and game-profile tree are present. The `Audit NUBECITA Native upstream` workflow performs this source audit in CI.
+
+**This audit is not an APK integration or a successful Native build.** It deliberately does not package a second app or present placeholder output as playable. The upstream Android project currently builds its own application; combining it with Lemon requires a deliberate Gradle/manifest/JNI merge. Its own Android README also says Vulkan draw calls are not yet implemented in that upstream revision. The remaining integration work is to merge the Native launcher and host into Lemon's application module, stage the on-device packer libraries into the same APK, connect the engine selector, and validate the resulting APK on a physical Adreno device.

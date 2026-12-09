@@ -85,7 +85,7 @@ class MainActivity : Activity() {
 
         content.addView(TextView(this).apply {
             textSize = 15f
-            text = "NUBECITA Native • Stage 9 — prepared-pack validation and ARM64 host gate"
+            text = "NUBECITA Native • Stage 14 — host gate and preparation integration status"
             setPadding(0, 8, 0, 20)
         })
 
@@ -188,7 +188,7 @@ class MainActivity : Activity() {
 
         content.addView(TextView(this).apply {
             textSize = 13f
-            text = "Stage 9: driver files are validated and staged in private storage only. They are not loaded or activated. No game runtime or execution is included."
+            text = "Driver files are validated and staged in private storage only. They are not loaded or activated. The upstream pack-preparation engine and the title-specific ARM64 host are not bundled in this APK yet."
             setPadding(0, 0, 0, 20)
         })
 
@@ -252,7 +252,7 @@ class MainActivity : Activity() {
 
         content.addView(TextView(this).apply {
             textSize = 13f
-            text = "Experimental compatibility project — not a playable game build."
+            text = "Experimental compatibility frontend. This APK is not yet a playable game build; native host and on-device pack preparation remain integration blockers."
             setPadding(0, 24, 0, 0)
         })
 

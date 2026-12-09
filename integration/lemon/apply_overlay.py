@@ -128,3 +128,172 @@ fun ModernWelcomeScreen(onStart: () -> Unit) {
 }
 """, encoding="utf-8")
 print("Minimal welcome screen overlay applied.")
+
+
+# Nubecita visual and navigation customizations.
+# The pinned upstream is patched at build time to keep the integration reproducible.
+from xml.sax.saxutils import escape
+
+# A soft lavender kawaii cloud replaces Lemon's citrus mark in welcome/library branding.
+drawable_dir = app / "src/main/res/drawable"
+drawable_dir.mkdir(parents=True, exist_ok=True)
+cloud = drawable_dir / "ic_nubecita_cloud.xml"
+cloud.write_text("""<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="128dp" android:height="128dp" android:viewportWidth="128" android:viewportHeight="128">
+    <path android:fillColor="#B79AFF" android:strokeColor="#7656C8" android:strokeWidth="3"
+        android:pathData="M29,91 C14,91 7,80 7,67 C7,54 17,44 30,44 C34,25 50,14 68,18 C82,20 91,30 95,43 C111,42 121,53 121,68 C121,82 110,92 95,92 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M39,58 C43,53 49,53 53,58 C49,64 43,64 39,58 Z M75,58 C79,53 85,53 89,58 C85,64 79,64 75,58 Z"/>
+    <path android:fillColor="#49366F" android:pathData="M60,71 C63,67 67,67 70,71 C67,76 63,76 60,71 Z"/>
+    <path android:fillColor="#F49BB8" android:pathData="M27,69 C32,66 36,68 38,72 C34,76 29,75 27,69 Z M90,72 C92,68 97,66 102,69 C100,75 95,76 90,72 Z"/>
+</vector>
+""", encoding="utf-8")
+
+# Append localized UI labels for the three exposed settings categories.
+strings_text = strings.read_text(encoding="utf-8")
+if 'name="nubecita_advanced"' not in strings_text:
+    strings_text = strings_text.replace("</resources>", """    <string name="nubecita_advanced">Avanzado</string>
+    <string name="nubecita_advanced_desc">Ajustes gráficos avanzados</string>
+    <string name="nubecita_debugging">Depuración</string>
+    <string name="nubecita_debugging_desc">Opciones de diagnóstico y depuración</string>
+</resources>""")
+    strings.write_text(strings_text, encoding="utf-8")
+
+# Keep only Graphics, Advanced and Debugging at the settings-category root.
+categories = app / "src/main/java/dev/lemon/lemon_emu/features/settings/SettingsCategories.kt"
+categories.write_text("""// SPDX-FileCopyrightText: Copyright 2026 Lemon Project
+// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.lemon.lemon_emu.features.settings
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import dev.lemon.lemon_emu.R
+import dev.lemon.lemon_emu.features.settings.model.Settings.MenuTag
+
+data class SettingsCategory(
+    @StringRes val titleId: Int,
+    @StringRes val descriptionId: Int,
+    @DrawableRes val iconId: Int,
+    val menuTag: MenuTag,
+    val perGame: Boolean,
+    val inGame: Boolean = true
+)
+
+object SettingsCategories {
+    val all = listOf(
+        SettingsCategory(
+            R.string.preferences_graphics,
+            R.string.settings_graphics_description,
+            R.drawable.ic_graphics,
+            MenuTag.SECTION_RENDERER,
+            perGame = true
+        ),
+        SettingsCategory(
+            R.string.nubecita_advanced,
+            R.string.nubecita_advanced_desc,
+            R.drawable.ic_graphics,
+            MenuTag.SECTION_GRAPHICS_ADVANCED,
+            perGame = true
+        ),
+        SettingsCategory(
+            R.string.nubecita_debugging,
+            R.string.nubecita_debugging_desc,
+            R.drawable.ic_code,
+            MenuTag.SECTION_DEBUG,
+            perGame = true
+        )
+    )
+}
+""", encoding="utf-8")
+
+# Replace Lemon citrus artwork and name in the modern library header.
+library = app / "src/main/java/dev/lemon/lemon_emu/ui/modern/ModernLibraryScreen.kt"
+library_text = library.read_text(encoding="utf-8")
+library_text = library_text.replace("painterResource(R.drawable.ic_launcher_foreground)", "painterResource(R.drawable.ic_nubecita_cloud)")
+library_text = library_text.replace("text = stringResource(R.string.lemon_library)", 'text = "NUBECITA"')
+old_buttons = """        LemonIconButton(R.drawable.ic_search, stringResource(R.string.home_search_games)) {
+            onSearching(true)
+        }
+        LemonIconButton(R.drawable.ic_view_grid, stringResource(R.string.library_view), onClick = onViews)
+        LemonIconButton(R.drawable.ic_filter, stringResource(R.string.statistics_sort_by), onClick = onSort)
+        LemonIconButton(R.drawable.ic_bar_chart, stringResource(R.string.statistics), onClick = actions.onStatistics)
+        LemonIconButton(R.drawable.ic_multiplayer, stringResource(R.string.online_title), onClick = actions.onOnline)
+        LemonIconButton(R.drawable.ic_settings, stringResource(R.string.preferences_settings), onClick = actions.onSettings)"""
+new_buttons = """        LemonIconButton(R.drawable.ic_settings, stringResource(R.string.preferences_settings), onClick = actions.onSettings)"""
+if old_buttons not in library_text:
+    raise SystemExit("Could not find modern-library action row to reduce to the settings gear.")
+library_text = library_text.replace(old_buttons, new_buttons, 1)
+library.write_text(library_text, encoding="utf-8")
+
+# Replace welcome's citrus icon with the cloud while preserving the minimal Bienvenido/Empezar flow.
+welcome = app / "src/main/java/dev/lemon/lemon_emu/ui/modern/ModernWelcomeScreen.kt"
+welcome_text = welcome.read_text(encoding="utf-8")
+welcome_text = welcome_text.replace("painterResource(R.drawable.ic_launcher_foreground)", "painterResource(R.drawable.ic_nubecita_cloud)")
+welcome.write_text(welcome_text, encoding="utf-8")
+
+# Disable automatic update checking and pending update prompts entirely.
+main_activity = app / "src/main/java/dev/lemon/lemon_emu/ui/main/MainActivity.kt"
+main_text = main_activity.read_text(encoding="utf-8")
+main_text, n = re.subn(
+    r'\s*if \(NativeLibrary\.isUpdateCheckerEnabled\(\) &&\s*BooleanSetting\.ENABLE_UPDATE_CHECKS\.getBoolean\(\)\s*\) \{\s*checkForUpdates\(\)\s*\}',
+    '\\n            // App update checks intentionally disabled in Nubecita.\\n',
+    main_text, count=1, flags=re.DOTALL
+)
+if n != 1:
+    raise SystemExit("Could not disable the automatic app-update check.")
+main_text = main_text.replace("        showPendingUpdate()\\n", "")
+main_activity.write_text(main_text, encoding="utf-8")
+
+# Game HUD: display only Nubecita branding and the live FPS number; no frametime/RAM/battery/GPU extras.
+emulation = app / "src/main/java/dev/lemon/lemon_emu/fragments/EmulationFragment.kt"
+emulation_text = emulation.read_text(encoding="utf-8")
+hud = """private fun updateShowStatsOverlay() {
+        val showPerfOverlay = BooleanSetting.SHOW_PERFORMANCE_OVERLAY.getBoolean()
+        binding.showStatsOverlayText.apply {
+            setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorPrimary))
+        }
+        binding.showStatsOverlayText.setVisible(showPerfOverlay)
+        if (showPerfOverlay) {
+            perfStatsUpdater = {
+                if (emulationViewModel.emulationStarted.value &&
+                    !emulationViewModel.isEmulationStopping.value
+                ) {
+                    val fps = NativeLibrary.getPerfStats().getOrElse(1) { 0.0 }
+                    binding.showStatsOverlayText.text = String.format("NUBECITA • %.1f FPS", fps)
+                    if (BooleanSetting.PERF_OVERLAY_BACKGROUND.getBoolean(NativeConfig.isPerGameConfigLoaded())) {
+                        binding.showStatsOverlayText.setBackgroundResource(R.color.lemon_transparent_black)
+                    } else {
+                        binding.showStatsOverlayText.setBackgroundResource(0)
+                    }
+                }
+                perfStatsUpdateHandler.postDelayed(perfStatsRunnable!!, 800)
+            }
+            perfStatsRunnable = Runnable { perfStatsUpdater?.invoke() }
+            perfStatsUpdateHandler.post(perfStatsRunnable!!)
+        } else {
+            perfStatsRunnable?.let { perfStatsUpdateHandler.removeCallbacks(it) }
+        }
+    }
+
+    """
+emulation_text, n = re.subn(
+    r'private fun updateShowStatsOverlay\(\) \{.*?(?=private fun updateStatsPosition\()',
+    hud, emulation_text, count=1, flags=re.DOTALL
+)
+if n != 1:
+    raise SystemExit("Could not replace the performance overlay renderer.")
+soc = """private fun updateSocOverlay() {
+        binding.showSocOverlayText.text = ""
+        binding.showSocOverlayText.setVisible(false)
+        socRunnable?.let { socUpdateHandler.removeCallbacks(it) }
+    }
+
+    """
+emulation_text, n = re.subn(
+    r'private fun updateSocOverlay\(\) \{.*?(?=@SuppressLint\("SourceLockedOrientationActivity"\))',
+    soc, emulation_text, count=1, flags=re.DOTALL
+)
+if n != 1:
+    raise SystemExit("Could not disable the extra SoC information overlay.")
+emulation.write_text(emulation_text, encoding="utf-8")
+
+print("Nubecita overlay applied: cloud branding, gear-only action row, 3 settings categories, FPS-only HUD, update checks disabled.")

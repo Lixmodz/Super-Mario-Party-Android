@@ -1,0 +1,47 @@
+name: Audit NUBECITA Native upstream
+
+on:
+  push:
+    branches: [ native-engine-integration ]
+    paths:
+      - 'integration/native/**'
+      - '.github/workflows/audit-native-upstream.yml'
+  pull_request:
+    paths:
+      - 'integration/native/**'
+      - '.github/workflows/audit-native-upstream.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit-upstream:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout NUBECITA
+        uses: actions/checkout@v4
+
+      - name: Install Git and audit pinned Peanuts Native source
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git
+          bash integration/native/fetch_and_audit.sh "$RUNNER_TEMP/peanuts-native"
+
+      - name: Upload upstream audit record
+        run: |
+          mkdir -p output
+          {
+            echo "NUBECITA Native upstream audit"
+            cat integration/native/upstream.lock
+            git -C "$RUNNER_TEMP/peanuts-native" status --short
+          } > output/native-upstream-audit.txt
+
+      - name: Publish audit record
+        uses: actions/upload-artifact@v4
+        with:
+          name: nubecita-native-upstream-audit
+          path: output/native-upstream-audit.txt
+          if-no-files-found: error
+          retention-days: 14

@@ -359,15 +359,35 @@ class MainActivity : Activity() {
             }
             val modules = rows["modules"]?.trim()?.split(Regex("\\s+"))?.filter { it.isNotBlank() }
                 ?: emptyList()
-            require(modules.isNotEmpty() && modules.all { it.matches(Regex("[A-Za-z0-9_]+")) }) {
-                "Prepared pack has no valid module list."
+            val expectedModules = listOf("main", "subsdk0", "subsdk1", "sdk")
+            require(modules == expectedModules) {
+                "Prepared pack module order does not match the Mario Party Superstars Android profile."
             }
+
+            // The host pack must carry the exact profile used to rewrite its modules.
+            val profile = File(root, "game.tsv")
+            require(profile.isFile) { "Prepared pack is missing its game.tsv profile." }
+            val profileRows = mutableMapOf<String, String>()
+            profile.readLines(Charsets.UTF_8).forEach { line ->
+                if (line.isBlank() || line.startsWith("#")) return@forEach
+                val split = line.split('\t', limit = 2)
+                if (split.size == 2) profileRows.putIfAbsent(split[0], split[1])
+            }
+            require(profileRows["title_id"]?.equals("01006FE013472000", ignoreCase = true) == true) {
+                "Prepared pack profile title ID does not match."
+            }
+            require(profileRows["modules"]?.trim()?.split(Regex("\\s+")) == expectedModules) {
+                "Prepared pack profile module order does not match this game."
+            }
+
             for (module in modules) {
-                require(File(root, "$module.patched.bin").isFile) {
-                    "Prepared pack is incomplete: missing $module.patched.bin."
+                val patched = File(root, "$module.patched.bin").canonicalFile
+                val key = File(root, "$module.android.key").canonicalFile
+                require(patched.parentFile == root && patched.isFile) {
+                    "Prepared pack is incomplete or contains an unsafe module path: $module.patched.bin."
                 }
-                require(File(root, "$module.android.key").isFile) {
-                    "Prepared pack rewrite is incomplete: missing $module.android.key."
+                require(key.parentFile == root && key.isFile) {
+                    "Prepared pack rewrite is incomplete or contains an unsafe key path: $module.android.key."
                 }
             }
             null

@@ -3,24 +3,30 @@ package dev.lemon.lemon_emu.launcher
 import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
-import android.graphics.Typeface
-import android.content.res.ColorStateList
 import java.io.File
 import java.io.FileOutputStream
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
+import java.util.Locale
+import dev.lemon.lemon_emu.R
 import dev.lemon.lemon_emu.activities.EmulationActivity
 import dev.lemon.lemon_emu.ui.main.MainActivity
 
-/** Project-owned launcher embedded in the same APK as the Switch runtime. */
+/** NUBECITA launcher embedded in the same APK as the Lemon emulation runtime. */
 class IntegratedLauncherActivity : Activity() {
     private var selectedUri: Uri? = null
     private lateinit var selectedLabel: TextView
@@ -28,72 +34,139 @@ class IntegratedLauncherActivity : Activity() {
     private lateinit var driverStatus: TextView
     private val prefs by lazy { getSharedPreferences("integrated_launcher", MODE_PRIVATE) }
 
+    private val bg = Color.rgb(22, 15, 39)
+    private val panel = Color.rgb(39, 28, 62)
+    private val panelStroke = Color.rgb(105, 78, 151)
+    private val purple = Color.rgb(183, 154, 255)
+    private val purpleDark = Color.rgb(118, 86, 200)
+    private val textMain = Color.rgb(250, 246, 255)
+    private val textSoft = Color.rgb(207, 192, 231)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(9, 15, 27)
-        window.navigationBarColor = Color.rgb(9, 15, 27)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        window.decorView.systemUiVisibility = 0
         buildScreen()
         restoreSelection()
     }
 
     private fun buildScreen() {
-        val root = LinearLayout(this).apply {
+        val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(24), dp(32), dp(24), dp(24))
-            setBackgroundColor(Color.rgb(9, 15, 27))
+            setPadding(dp(22), dp(24), dp(22), dp(28))
+            setBackgroundColor(bg)
         }
-        root.addView(TextView(this).apply {
+
+        val cloud = ImageView(this).apply {
+            setImageResource(R.drawable.ic_nubecita_cloud)
+            contentDescription = "Nube morada de NUBECITA"
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(5), dp(4), dp(5), dp(4))
+        }
+        content.addView(cloud, LinearLayout.LayoutParams(dp(112), dp(100)).apply {
+            bottomMargin = dp(8)
+        })
+
+        content.addView(TextView(this).apply {
             text = "NUBECITA"
-            textSize = 25f
-            setTextColor(Color.WHITE)
+            textSize = 29f
+            setTextColor(textMain)
             gravity = Gravity.CENTER
-            letterSpacing = 0.06f
+            letterSpacing = 0.08f
             typeface = Typeface.DEFAULT_BOLD
         }, matchWrap())
-        root.addView(TextView(this).apply {
+
+        content.addView(TextView(this).apply {
             text = "Emulador Nintendo Switch para Android"
             textSize = 14f
-            setTextColor(Color.rgb(190, 175, 230))
+            setTextColor(textSoft)
             gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, dp(28))
+            setPadding(0, dp(7), 0, dp(26))
         }, matchWrap())
-        selectedLabel = TextView(this).apply {
-            text = "Pulsa JUGAR para elegir un archivo NSP o XCI"
-            textSize = 13f
-            setTextColor(Color.rgb(210, 202, 230))
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(18), dp(8), dp(18))
+
+        val gamePanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = rounded(panel, dp(20), panelStroke, dp(1))
         }
-        root.addView(selectedLabel, matchWrap())
-        playButton = makeButton("JUGAR") { launchSelectedGame() }
-        playButton.isEnabled = true
-        root.addView(playButton, buttonLayout())
-        root.addView(makeButton("AJUSTES DEL MOTOR") {
+        gamePanel.addView(TextView(this).apply {
+            text = "TU JUEGO"
+            textSize = 12f
+            letterSpacing = 0.12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(purple)
+            gravity = Gravity.CENTER
+        }, matchWrap())
+
+        selectedLabel = TextView(this).apply {
+            text = "Pulsa JUGAR para seleccionar un archivo NSP o XCI."
+            textSize = 14f
+            setTextColor(textMain)
+            gravity = Gravity.CENTER
+            setPadding(dp(6), dp(16), dp(6), dp(12))
+        }
+        gamePanel.addView(selectedLabel, matchWrap())
+        content.addView(gamePanel, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(16) })
+
+        playButton = makeButton("JUGAR", true) { onPlayPressed() }
+        content.addView(playButton, buttonLayout())
+
+        val changeButton = makeButton("CAMBIAR ARCHIVO", false) { chooseGame() }
+        content.addView(changeButton, buttonLayout())
+
+        content.addView(makeButton("AJUSTES DEL MOTOR", false) {
             startActivity(Intent(this, MainActivity::class.java))
         }, buttonLayout())
-        root.addView(TextView(this).apply {
-            text = "Selecciona tu propio archivo del juego. Los ajustes del motor se administran dentro de esta aplicación.\\n\\nMotor de código abierto basado en yuzu · GPL-3.0-or-later."
+
+        val driverPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = rounded(panel, dp(18), panelStroke, dp(1))
+        }
+        driverPanel.addView(TextView(this).apply {
+            text = "CONTROLADOR GRÁFICO"
             textSize = 12f
-            setTextColor(Color.rgb(128, 148, 177))
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.08f
+            setTextColor(purple)
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(28), dp(8), 0)
         }, matchWrap())
         driverStatus = TextView(this).apply {
-            text = prefs.getString(KEY_DRIVER_NAME, "Sin driver importado")
+            text = prefs.getString(KEY_DRIVER_NAME, "No has importado un driver")
             textSize = 12f
-            setTextColor(Color.rgb(190, 180, 220))
+            setTextColor(textSoft)
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(12), dp(8), dp(6))
+            setPadding(dp(4), dp(8), dp(4), dp(10))
         }
-        root.addView(driverStatus, matchWrap())
-        val driverButton = makeButton("IMPORTAR DRIVER (ZIP / .SO)") { chooseDriver() }
-        driverButton.backgroundTintList = ColorStateList.valueOf(Color.rgb(183, 154, 255))
-        driverButton.setTextColor(Color.rgb(25, 15, 40))
-        driverButton.typeface = Typeface.DEFAULT_BOLD
-        val driverLayout = buttonLayout().apply { topMargin = dp(22) }
-        root.addView(driverButton, driverLayout)
-        setContentView(root)
+        driverPanel.addView(driverStatus, matchWrap())
+        driverPanel.addView(makeButton("IMPORTAR DRIVER (ZIP / .SO)", false) { chooseDriver() }, buttonLayout())
+        content.addView(driverPanel, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { topMargin = dp(12) })
+
+        content.addView(TextView(this).apply {
+            text = "Lemon permanece como motor de emulación. NUBECITA Native es un motor independiente en desarrollo."
+            textSize = 11f
+            setTextColor(Color.rgb(166, 149, 193))
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(20), dp(8), 0)
+        }, matchWrap())
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(bg)
+            addView(content)
+        }
+        setContentView(scroll)
+    }
+
+    private fun onPlayPressed() {
+        if (selectedUri == null) chooseGame() else launchSelectedGame()
     }
 
     private fun chooseGame() {
@@ -110,8 +183,7 @@ class IntegratedLauncherActivity : Activity() {
         val saved = prefs.getString(KEY_URI, null) ?: return
         runCatching { Uri.parse(saved) }.onSuccess { uri ->
             selectedUri = uri
-            selectedLabel.text = "Archivo seleccionado:\\n" + displayName(uri)
-            playButton.isEnabled = true
+            renderSelectedGame(uri)
         }
     }
 
@@ -127,10 +199,6 @@ class IntegratedLauncherActivity : Activity() {
         val uri = data.data ?: return
         val name = displayName(uri)
         if (!name.endsWith(".nsp", true) && !name.endsWith(".xci", true)) {
-            selectedLabel.text = "Formato no válido. Elige un archivo NSP o XCI."
-            selectedUri = null
-            prefs.edit().remove(KEY_URI).apply()
-            playButton.isEnabled = true
             Toast.makeText(this, "Solo se admiten archivos NSP o XCI.", Toast.LENGTH_LONG).show()
             return
         }
@@ -139,8 +207,44 @@ class IntegratedLauncherActivity : Activity() {
         }
         selectedUri = uri
         prefs.edit().putString(KEY_URI, uri.toString()).apply()
-        selectedLabel.text = "Juego listo:\\n$name\\nPulsa JUGAR para iniciar."
-        playButton.isEnabled = true
+        renderSelectedGame(uri)
+    }
+
+    private fun renderSelectedGame(uri: Uri) {
+        val name = displayName(uri)
+        val size = formatSize(fileSize(uri))
+        selectedLabel.text = "$name\n\nTamaño: $size\nVersión: no disponible antes de analizar el juego\n\nPulsa JUGAR para iniciar."
+        playButton.text = "JUGAR"
+    }
+
+    private fun fileSize(uri: Uri): Long {
+        var size = -1L
+        runCatching {
+            contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val index = cursor.getColumnIndex(OpenableColumns.SIZE)
+                    if (index >= 0 && !cursor.isNull(index)) size = cursor.getLong(index)
+                }
+            }
+        }
+        if (size < 0L) {
+            size = runCatching { contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L }
+                .getOrDefault(-1L)
+        }
+        return size
+    }
+
+    private fun formatSize(bytes: Long): String {
+        if (bytes < 0L) return "no disponible"
+        if (bytes == 0L) return "0 B"
+        val units = arrayOf("B", "KB", "MB", "GB", "TB")
+        var value = bytes.toDouble()
+        var unit = 0
+        while (value >= 1024.0 && unit < units.lastIndex) {
+            value /= 1024.0
+            unit++
+        }
+        return String.format(Locale.US, "%.2f %s", value, units[unit])
     }
 
     private fun chooseDriver() {
@@ -179,19 +283,18 @@ class IntegratedLauncherActivity : Activity() {
                     }
                 } ?: error("Android no pudo abrir el documento.")
                 require(total > 0L) { "El archivo está vacío." }
-                prefs.edit().putString(KEY_DRIVER_NAME, "Driver guardado: $name").putString(KEY_DRIVER_PATH, destination.absolutePath).apply()
-                "Driver guardado: $name"
+                prefs.edit().putString(KEY_DRIVER_NAME, "Guardado: $name").putString(KEY_DRIVER_PATH, destination.absolutePath).apply()
+                "Driver guardado: $name. Debes seleccionarlo desde el administrador de drivers del motor si es compatible."
             }.getOrElse { "Error al importar: ${it.message ?: "archivo inválido"}" }
             runOnUiThread {
-                driverStatus.text = result
+                driverStatus.text = prefs.getString(KEY_DRIVER_NAME, result)
                 Toast.makeText(this, result, Toast.LENGTH_LONG).show()
             }
         }.start()
     }
 
     private fun launchSelectedGame() {
-        val uri = selectedUri
-        if (uri == null) {
+        val uri = selectedUri ?: run {
             chooseGame()
             return
         }
@@ -199,7 +302,7 @@ class IntegratedLauncherActivity : Activity() {
         if (!name.endsWith(".nsp", true) && !name.endsWith(".xci", true)) {
             selectedUri = null
             prefs.edit().remove(KEY_URI).apply()
-            selectedLabel.text = "Pulsa JUGAR para elegir un archivo NSP o XCI."
+            selectedLabel.text = "Pulsa JUGAR para seleccionar un archivo NSP o XCI."
             chooseGame()
             return
         }
@@ -229,22 +332,32 @@ class IntegratedLauncherActivity : Activity() {
         return result
     }
 
-    private fun makeButton(label: String, action: () -> Unit) = Button(this).apply {
+    private fun makeButton(label: String, primary: Boolean, action: () -> Unit) = Button(this).apply {
         text = label
         isAllCaps = false
-        textSize = 15f
-        backgroundTintList = ColorStateList.valueOf(Color.rgb(183, 154, 255))
-        setTextColor(Color.rgb(25, 15, 40))
+        textSize = 14f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        background = rounded(if (primary) purple else panel, dp(15), if (primary) purple else panelStroke, dp(1))
+        setTextColor(if (primary) Color.rgb(38, 24, 58) else textMain)
+        backgroundTintList = null
         setOnClickListener { action() }
     }
+
+    private fun rounded(color: Int, radius: Int, stroke: Int, strokeWidth: Int): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = radius.toFloat()
+            setStroke(strokeWidth, stroke)
+        }
 
     private fun matchWrap() = LinearLayout.LayoutParams(
         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
     )
 
     private fun buttonLayout() = LinearLayout.LayoutParams(
-        ViewGroup.LayoutParams.MATCH_PARENT, dp(56)
-    ).apply { bottomMargin = dp(10) }
+        ViewGroup.LayoutParams.MATCH_PARENT, dp(54)
+    ).apply { bottomMargin = dp(9) }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 

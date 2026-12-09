@@ -20,7 +20,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Checkout pinned Nube-native importer sources
+      - name: Checkout pinned Nube-native importer and host sources
         uses: actions/checkout@v4
         with:
           repository: Lixmodz/Nube-native
@@ -61,38 +61,22 @@ jobs:
 
       - name: Build title-specific NUBECITA ARM64 host
         run: |
-          cmake -S Nube-native/android/host -B build-nube -G Ninja \\
-            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake" \\
-            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=33 \\
+          cmake -S Nube-native/android/host -B build-nube -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=33 \
             -DGAME=01006FE013472000
           cmake --build build-nube --parallel 2
           HOST="$(find build-nube -type f -name 'libnxhost*.so' -size +0c -print -quit)"
           test -n "$HOST"
           LLVM_NM="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
-          "$LLVM_NM" -D --defined-only "$HOST" | grep -E ' nxhost_main        run: gradle :app:assembleDebug -PnubeNativeRoot="$GITHUB_WORKSPACE/Nube-native" -PnubecitaHostDir="$GITHUB_WORKSPACE/build/nubecita-host" --stacktrace
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: super-mario-party-android-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-
-          "$LLVM_NM" -D --defined-only "$HOST" | grep -E ' nxhost_set_window        run: gradle :app:assembleDebug -PnubeNativeRoot="$GITHUB_WORKSPACE/Nube-native" --stacktrace
-
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: super-mario-party-android-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-
+          "$LLVM_NM" -D --defined-only "$HOST" | grep -E ' nxhost_main$'
+          "$LLVM_NM" -D --defined-only "$HOST" | grep -E ' nxhost_set_window$'
           mkdir -p build/nubecita-host/arm64-v8a
           cp "$HOST" build/nubecita-host/arm64-v8a/libnxhost_01006FE013472000.so
           test -s build/nubecita-host/arm64-v8a/libnxhost_01006FE013472000.so
 
-      - name: Build debug APK
-        run: gradle :app:assembleDebug -PnubeNativeRoot="$GITHUB_WORKSPACE/Nube-native" --stacktrace
+      - name: Build debug APK with native host
+        run: gradle :app:assembleDebug -PnubeNativeRoot="$GITHUB_WORKSPACE/Nube-native" -PnubecitaHostDir="$GITHUB_WORKSPACE/build/nubecita-host" --stacktrace
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4

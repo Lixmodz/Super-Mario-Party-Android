@@ -355,7 +355,7 @@ class MainActivity : Activity() {
                 if (copied == 0L || (expectedSize > 0L && copied != expectedSize))
                     throw IllegalStateException("Copied size does not match the selected document.")
                 if (!temporary!!.renameTo(target)) throw IllegalStateException("Could not finalize the private game copy.")
-                val sha256 = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+                val sha256 = digest.digest().joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
                 val manifest = org.json.JSONObject().apply {
                     put("schema", "nubecita.staged-game.v1")
                     put("file", target.name)
@@ -378,7 +378,10 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 temporary?.delete()
                 stagedTarget?.delete()
-                stagedTarget?.let { File(it.parentFile, it.name + ".json").delete() }
+                stagedTarget?.let {
+                    File(it.parentFile, it.name + ".json").delete()
+                    File(it.parentFile, it.name + ".json.partial").delete()
+                }
                 "Private copy failed: ${e.message ?: e.javaClass.simpleName}"
             }
             runOnUiThread {

@@ -337,3 +337,78 @@ strings_text = re.sub(
 )
 strings.write_text(strings_text, encoding="utf-8")
 print("Nubecita purple palette and visible branding applied.")
+
+
+# Move the driver importer into the actual in-game side drawer (the yellow pause/menu panel).
+menu_xml = app / "src/main/res/menu/menu_in_game.xml"
+menu_text = menu_xml.read_text(encoding="utf-8")
+if "menu_import_driver" not in menu_text:
+    menu_text = menu_text.replace(
+        '    <item\\n        android:id="@+id/menu_exit"',
+        '    <item\\n        android:id="@+id/menu_import_driver"\\n        android:icon="@drawable/ic_settings"\\n        android:title="Importar driver (ZIP / .so)" />\\n\\n    <item\\n        android:id="@+id/menu_exit"',
+        1
+    )
+menu_xml.write_text(menu_text, encoding="utf-8")
+
+fragment = app / "src/main/java/dev/lemon/lemon_emu/fragments/EmulationFragment.kt"
+fragment_text = fragment.read_text(encoding="utf-8")
+if "menu_import_driver" not in fragment_text:
+    fragment_text = fragment_text.replace(
+        "    private val loadAmiiboLauncher =",
+        """    private val driverImportLauncher =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null || !isAdded) return@registerForActivityResult
+            val displayName = runCatching {
+                requireContext().contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+            }.getOrNull() ?: uri.lastPathSegment.orEmpty()
+            if (!displayName.endsWith(".zip", true) && !displayName.endsWith(".so", true)) {
+                Toast.makeText(requireContext(), "Selecciona un archivo ZIP o .so", Toast.LENGTH_LONG).show()
+                return@registerForActivityResult
+            }
+            viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+                val result = runCatching {
+                    val folder = File(requireContext().filesDir, "drivers/imported")
+                    if (!folder.exists() && !folder.mkdirs()) error("No se pudo crear la carpeta")
+                    val safe = displayName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120)
+                    val target = File(folder, "${System.currentTimeMillis()}_$safe")
+                    var bytes = 0L
+                    requireContext().contentResolver.openInputStream(uri)?.use { input ->
+                        target.outputStream().use { output ->
+                            val buffer = ByteArray(65536)
+                            while (true) {
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                bytes += n
+                                require(bytes <= 128L * 1024L * 1024L) { "Límite de 128 MB" }
+                                output.write(buffer, 0, n)
+                            }
+                        }
+                    } ?: error("No se pudo abrir el archivo")
+                    require(bytes > 0) { "Archivo vacío" }
+                    "Driver guardado en almacenamiento privado: $displayName"
+                }.getOrElse { "Importación fallida: ${it.message}" }
+                withContext(Dispatchers.Main) {
+                    if (isAdded) Toast.makeText(requireContext(), result, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
+    private val loadAmiiboLauncher =""",
+        1
+    )
+    fragment_text = fragment_text.replace(
+        "                R.id.menu_pause_emulation -> {",
+        """                R.id.menu_import_driver -> {
+                    driverImportLauncher.launch(arrayOf("*/*"))
+                    binding.inGameMenu.requestFocus()
+                    true
+                }
+
+                R.id.menu_pause_emulation -> {""",
+        1
+    )
+    fragment.write_text(fragment_text, encoding="utf-8")
+    if "menu_import_driver ->" not in fragment_text:
+        raise SystemExit("Could not wire driver import into in-game menu listener.")
+print("Driver import is now exposed in the in-game drawer menu.")

@@ -10,7 +10,12 @@ android {
     namespace = "com.lixmodz.supermarioparty"
     compileSdk = 35
 
-    sourceSets.getByName("main") {\n        // Optional, title-specific ARM64 host built from the pinned Nube-native tree.\n        if (nubecitaHostDir.isNotBlank()) jniLibs.srcDir(nubecitaHostDir)\n    }\n\n    defaultConfig {
+    sourceSets.getByName("main") {
+        // Optional, title-specific ARM64 host built from the pinned Nube-native tree.
+        if (nubecitaHostDir.isNotBlank()) jniLibs.srcDir(nubecitaHostDir)
+    }
+
+    defaultConfig {
         applicationId = "com.lixmodz.supermarioparty"
         minSdk = 26
         targetSdk = 35

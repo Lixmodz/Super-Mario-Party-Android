@@ -4,12 +4,13 @@ plugins {
 }
 
 val nubeNativeRoot = project.findProperty("nubeNativeRoot")?.toString() ?: ""
+val nubecitaHostDir = project.findProperty("nubecitaHostDir")?.toString() ?: ""
 
 android {
     namespace = "com.lixmodz.supermarioparty"
     compileSdk = 35
 
-    defaultConfig {
+    sourceSets.getByName("main") {\n        // Optional, title-specific ARM64 host built from the pinned Nube-native tree.\n        if (nubecitaHostDir.isNotBlank()) jniLibs.srcDir(nubecitaHostDir)\n    }\n\n    defaultConfig {
         applicationId = "com.lixmodz.supermarioparty"
         minSdk = 26
         targetSdk = 35

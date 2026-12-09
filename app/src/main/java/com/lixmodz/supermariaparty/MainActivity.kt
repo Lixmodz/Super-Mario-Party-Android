@@ -140,6 +140,11 @@ class MainActivity : Activity() {
             text = "Copy game to private storage"
             setOnClickListener { stageSelectedGameDocument() }
         })
+
+        content.addView(Button(this).apply {
+            text = "Verify staged game copy"
+            setOnClickListener { verifyStagedGameCopy() }
+        })
         nspAnalysisView = TextView(this).apply {
             textSize = 13f
             text = "Game container has not been analyzed."
@@ -380,6 +385,50 @@ class MainActivity : Activity() {
                 gameRuntimeStatusView.text = status
                 playButton.isEnabled = hasSelectedNsp()
             }
+        }.start()
+    }
+
+    // Rechecks the staged file against its manifest before any native importer can consume it.
+    private fun verifyStagedGameCopy() {
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val stagedPath = prefs.getString(KEY_NSP_STAGED_PATH, null)
+        if (stagedPath.isNullOrBlank()) {
+            gameRuntimeStatusView.text = "No staged game copy is registered."
+            return
+        }
+        gameRuntimeStatusView.text = "Verifying staged game file and SHA-256…"
+        Thread {
+            val status = try {
+                val importDir = File(filesDir, "imports").canonicalFile
+                val gameFile = File(stagedPath).canonicalFile
+                require(gameFile.parentFile == importDir && gameFile.isFile) {
+                    "Staged file is missing or outside private import storage."
+                }
+                val manifestFile = File(importDir, gameFile.name + ".json")
+                require(manifestFile.isFile) { "Staged import manifest is missing." }
+                val manifest = org.json.JSONObject(manifestFile.readText(Charsets.UTF_8))
+                require(manifest.optString("schema") == "nubecita.staged-game.v1") { "Unsupported manifest schema." }
+                require(manifest.optString("file") == gameFile.name) { "Manifest filename does not match." }
+                require(manifest.optString("target_title_id") == "01006FE013472000") { "Manifest title ID does not match this project." }
+                require(manifest.optString("state") == "copied_pending_import") { "Unexpected staged-file state." }
+                val expectedSize = manifest.getLong("size_bytes")
+                require(expectedSize > 0L && gameFile.length() == expectedSize) { "Staged file size changed." }
+                val digest = MessageDigest.getInstance("SHA-256")
+                FileInputStream(gameFile).use { input ->
+                    val buffer = ByteArray(1024 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        digest.update(buffer, 0, count)
+                    }
+                }
+                val actualHash = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+                require(actualHash.equals(manifest.getString("sha256"), ignoreCase = true)) { "SHA-256 mismatch: staged file changed or is damaged." }
+                "Staged file verified\\nSize: $expectedSize bytes\\nSHA-256: $actualHash\\nState: copied; native import is still pending."
+            } catch (e: Exception) {
+                "Staged-file verification failed: ${e.message ?: e.javaClass.simpleName}"
+            }
+            runOnUiThread { gameRuntimeStatusView.text = status }
         }.start()
     }
 

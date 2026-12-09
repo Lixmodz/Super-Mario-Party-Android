@@ -34,3 +34,27 @@ The adapter must own and implement these responsibilities before it can be enabl
 ## Current status
 
 The main app still has its experimental `smp_runtime_get_api_v1` loader contract. No compatible NUBECITA adapter has been implemented or bundled yet. This document records the verified integration boundary and prevents accidental false-positive integration by library renaming.
+
+
+## Stage 25 — JNI lifecycle and thread audit (2026-12-09)
+
+Reviewed `runtime_host_adapter.cpp` and the Activity's SurfaceHolder/lifecycle wiring on branch `native-runtime-adapter-foundation`.
+
+### Confirmed behavior
+
+- The host entrypoint runs synchronously on a dedicated pthread with an 8 MiB stack; the pack-directory argv storage remains process-owned.
+- Activity forwards SurfaceHolder create/destroy and Android start/resume/pause/stop events to JNI.
+- The Activity's `onDestroy` detaches the window and calls `nativeRuntimeStop()`, but the native-host adapter currently has no corresponding join/reap/stop implementation visible in this file.
+- Host completion records an exit code and finished flag, but the Activity's launch status does not poll/report that exit code.
+
+### Blocking integration issues (not silently marked fixed)
+
+1. No explicit native-host shutdown/join path: a completed pthread remains joinable, and the adapter intentionally keeps the shared library loaded for process lifetime. Repeated sessions are rejected until process restart.
+2. The host lifecycle callback receives integer values 0–5, while the Activity currently sends 0, 1, 2, 3 from pause/stop/start/resume. The semantic mapping must be verified against the pinned upstream ABI rather than inferred from Android callback names.
+3. Surface and lifecycle callbacks are invoked while `hostMutex` is held. This couples host callback latency/reentrancy to state synchronization and can deadlock if a callback waits on code that needs this mutex. Refactor requires a documented callback-thread contract and serialization policy.
+4. If surface acquisition fails after `dlopen` and symbol resolution, the adapter returns without resetting the loaded state. Similarly, pthread creation failure leaves the loaded host resident. These are recoverability/resource-cleanup gaps.
+5. No device-level test proves surface recreation, host exit, pause/resume behavior, or stop while running.
+
+### Gate
+
+Do not advertise the session lifecycle as production-safe until upstream event constants are confirmed, callbacks are serialized without holding the state mutex, failed-start cleanup is transactional, and a join/reap strategy is tested. No gameplay/runtime completeness claim is made by this audit.

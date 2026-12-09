@@ -29,7 +29,7 @@ const SmpRuntimeApiV1* resolveApi(void* handle) {
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_lixmodz_supermariaparty_MainActivity_nativeRuntimeLaunch(
+Java_com_lixmodz_supermarioparty_MainActivity_nativeRuntimeLaunch(
         JNIEnv* env, jobject, jstring uriValue, jobject surfaceValue) {
     if (!uriValue || !surfaceValue) return message(env, "Launch request is missing the NSP URI or render surface.");
     const char* uri = env->GetStringUTFChars(uriValue, nullptr);
@@ -60,8 +60,32 @@ Java_com_lixmodz_supermariaparty_MainActivity_nativeRuntimeLaunch(
                 return message(env, "Bundled runtime failed ABI validation. Launch stopped.");
             }
         }
-        launchInProgress = true;
         api = activeApi;
+    }
+
+    // Probe on every session: a backend can be present but lack a prepared
+    // title pack, required files, or a usable device renderer. Never enter its
+    // launch callback when its readiness check fails.
+    char probeDetail[512]{};
+    const std::int32_t probeResult = api->probe(probeDetail, sizeof(probeDetail));
+    probeDetail[sizeof(probeDetail) - 1] = '\0';
+    if (probeResult != SMP_RUNTIME_OK) {
+        char report[768]{};
+        std::snprintf(report, sizeof(report),
+            "Backend %s is installed but not ready (probe=%d).\n%s",
+            api->backend_name(), probeResult,
+            probeDetail[0] ? probeDetail : "Backend supplied no readiness details.");
+        env->ReleaseStringUTFChars(uriValue, uri);
+        return message(env, report);
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(runtimeMutex);
+        if (launchInProgress) {
+            env->ReleaseStringUTFChars(uriValue, uri);
+            return message(env, "A game session is already running.");
+        }
+        launchInProgress = true;
     }
 
     ANativeWindow* window = ANativeWindow_fromSurface(env, surfaceValue);
@@ -96,7 +120,7 @@ Java_com_lixmodz_supermariaparty_MainActivity_nativeRuntimeLaunch(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_lixmodz_supermariaparty_MainActivity_nativeRuntimeStop(JNIEnv*, jobject) {
+Java_com_lixmodz_supermarioparty_MainActivity_nativeRuntimeStop(JNIEnv*, jobject) {
     const SmpRuntimeApiV1* api = nullptr;
     {
         std::lock_guard<std::mutex> lock(runtimeMutex);

@@ -3,9 +3,17 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val nubeNativeRoot = project.findProperty("nubeNativeRoot")?.toString() ?: ""
+val nubecitaHostDir = project.findProperty("nubecitaHostDir")?.toString() ?: ""
+
 android {
     namespace = "com.lixmodz.supermarioparty"
     compileSdk = 35
+
+    sourceSets.getByName("main") {
+        // Optional, title-specific ARM64 host built from the pinned Nube-native tree.
+        if (nubecitaHostDir.isNotBlank()) jniLibs.srcDir(nubecitaHostDir)
+    }
 
     defaultConfig {
         applicationId = "com.lixmodz.supermarioparty"
@@ -21,6 +29,7 @@ android {
         externalNativeBuild {
             cmake {
                 cppFlags += "-std=c++17"
+                arguments += "-DNUBE_NATIVE_ROOT=$nubeNativeRoot"
             }
         }
     }

@@ -1,0 +1,83 @@
+name: Build NUBECITA Native ARM64 host
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ native-runtime-adapter-foundation ]
+    paths:
+      - 'integration/nube-native/**'
+      - '.github/workflows/build-nubecita-native.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nubecita-native-arm64
+  cancel-in-progress: false
+
+jobs:
+  build-host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      NUBE_COMMIT: 663e598b3c9381410eae6ba66be1afe7dbf587ce
+      TITLE_ID: 01006FE013472000
+      NDK_VERSION: "28.2.13676358"
+      CMAKE_VERSION: "3.31.6"
+    steps:
+      - name: Checkout NUBECITA integration
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned Nube-native source
+        run: |
+          git clone https://github.com/Lixmodz/Nube-native.git nube-native
+          git -C nube-native checkout --detach "$NUBE_COMMIT"
+          test "$(git -C nube-native rev-parse HEAD)" = "$NUBE_COMMIT"
+          test -f "nube-native/dm/games/$TITLE_ID/game.tsv"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          accept-android-sdk-licenses: true
+
+      - name: Install NDK and CMake
+        run: |
+          SDK_MANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDK_MANAGER" --licenses >/dev/null
+          "$SDK_MANAGER" "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Configure ARM64 native host
+        run: |
+          cmake -S nube-native/android/host -B build-nube -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=33 \
+            -DGAME="$TITLE_ID"
+
+      - name: Compile title-specific host
+        run: |
+          cmake --build build-nube --parallel 2
+          HOST="$(find build-nube -type f -name "libnxhost*.so" -size +0c -print -quit)"
+          test -n "$HOST"
+          LLVM_NM="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          test -x "$LLVM_NM"
+          "$LLVM_NM" -D --defined-only "$HOST" | grep -E " nxhost_main$"
+          "$LLVM_NM" -D --defined-only "$HOST" | grep -E " nxhost_set_window$"
+          echo "Validated exports in $HOST"
+
+      - name: Stage ARM64 host artifact
+        run: |
+          mkdir -p output
+          HOST="$(find build-nube -type f -name "libnxhost*.so" -size +0c -print -quit)"
+          test -n "$HOST"
+          cp "$HOST" output/libnxhost_"$TITLE_ID".so
+          test -s output/libnxhost_"$TITLE_ID".so
+
+      - name: Upload native host (not an APK)
+        uses: actions/upload-artifact@v4
+        with:
+          name: nubecita-native-arm64-host-01006FE013472000
+          path: output/*.so
+          if-no-files-found: error
+          retention-days: 14

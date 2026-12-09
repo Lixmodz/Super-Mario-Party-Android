@@ -87,7 +87,7 @@ class MainActivity : Activity() {
         })
 
         content.addView(Button(this).apply {
-            text = "Select game NSP"
+            text = "Select game NSP / XCI"
             setOnClickListener { openNspPicker() }
         })
 
@@ -120,18 +120,18 @@ class MainActivity : Activity() {
         gameRuntimeStatusView = TextView(this).apply {
             textSize = 13f
             setPadding(0, 6, 0, 16)
-            text = if (hasSelectedNsp()) nativeRuntimeStatus() else "Select an NSP to enable JUGAR"
+            text = if (hasSelectedNsp()) nativeRuntimeStatus() else "Select an NSP or XCI to enable JUGAR"
             setTextIsSelectable(true)
         }
         content.addView(gameRuntimeStatusView)
 
         content.addView(Button(this).apply {
-            text = "Analyze NSP package structure"
+            text = "Analyze NSP / XCI container"
             setOnClickListener { analyzeSelectedNsp() }
         })
         nspAnalysisView = TextView(this).apply {
             textSize = 13f
-            text = "NSP package contents have not been analyzed."
+            text = "Game container has not been analyzed."
             setPadding(0, 8, 0, 16)
             setTextIsSelectable(true)
         }
@@ -243,7 +243,7 @@ class MainActivity : Activity() {
     private fun requestGameLaunch() {
         if (!hasSelectedNsp()) {
             playButton.isEnabled = false
-            gameRuntimeStatusView.text = "Select an NSP first."
+            gameRuntimeStatusView.text = "Select an NSP or XCI first."
             return
         }
         val uriText = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
@@ -306,9 +306,9 @@ class MainActivity : Activity() {
         if (requestCode != REQUEST_OPEN_NSP) return
 
         val uri = data?.data ?: return
-        val name = queryDisplayName(uri) ?: uri.lastPathSegment ?: "selected-file.nsp"
-        if (!name.lowercase().endsWith(".nsp")) {
-            android.widget.Toast.makeText(this, "Select a file with the .nsp extension.", android.widget.Toast.LENGTH_LONG).show()
+        val name = queryDisplayName(uri) ?: uri.lastPathSegment ?: "selected-game.nsp"
+        if (!name.lowercase().endsWith(".nsp") && !name.lowercase().endsWith(".xci")) {
+            android.widget.Toast.makeText(this, "Select a file with .nsp or .xci extension.", android.widget.Toast.LENGTH_LONG).show()
             return
         }
 
@@ -332,9 +332,9 @@ class MainActivity : Activity() {
 
         selectedNspView.text = formatNspDescription(name, size)
         playButton.isEnabled = true
-        gameRuntimeStatusView.text = "NSP selected • Runtime not installed"
+        gameRuntimeStatusView.text = "Game container selected • Runtime not installed"
         refreshReport()
-        android.widget.Toast.makeText(this, "NSP document selected.", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(this, "Game document selected.", android.widget.Toast.LENGTH_SHORT).show()
     }
 
     private fun importDriverDocument(uri: Uri, zip: Boolean) {
@@ -463,10 +463,10 @@ class MainActivity : Activity() {
     private fun analyzeSelectedNsp() {
         val uriText = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(KEY_NSP_URI, null)
         if (uriText.isNullOrBlank()) {
-            nspAnalysisView.text = "Select an NSP first."
+            nspAnalysisView.text = "Select an NSP or XCI first."
             return
         }
-        nspAnalysisView.text = "Reading NSP package table…"
+        nspAnalysisView.text = "Validating game container…"
         Thread {
             val result = try {
                 val uri = Uri.parse(uriText)
@@ -475,6 +475,14 @@ class MainActivity : Activity() {
                 pfd.use { descriptor ->
                     FileInputStream(descriptor.fileDescriptor).channel.use { channel ->
                         val fileSize = channel.size()
+                        val selectedName = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                            .getString(KEY_NSP_NAME, "")?.lowercase().orEmpty()
+                        if (selectedName.endsWith(".xci")) {
+                            require(fileSize >= 0x104L) { "File is too small to contain an XCI header." }
+                            val xciMagic = String(readAt(channel, 0x100L, 4), Charsets.US_ASCII)
+                            require(xciMagic == "HEAD") { "XCI header signature HEAD was not found at offset 0x100." }
+                            "XCI container header: VALID\\nFile size: " + String.format("%.2f GB", fileSize / 1_000_000_000.0) + "\\nMetadata check only: partitions are not decrypted, prepared, or launched."
+                        } else {
                         require(fileSize >= 16L) { "File is too small to contain a PFS0 header." }
                         val header = ByteBuffer.wrap(readAt(channel, 0L, 16)).order(ByteOrder.LITTLE_ENDIAN)
                         val magic = ByteArray(4)
@@ -522,10 +530,11 @@ class MainActivity : Activity() {
                             appendLine()
                             append("Metadata only: no NCA decryption, game loading, or execution is performed.")
                         }
+                        }
                     }
                 }
             } catch (e: Exception) {
-                "NSP analysis failed: ${e.message ?: e.javaClass.simpleName}"
+                "Container analysis failed: ${e.message ?: e.javaClass.simpleName}"
             }
             runOnUiThread { nspAnalysisView.text = result }
         }.start()
@@ -566,19 +575,19 @@ class MainActivity : Activity() {
         val uriText = prefs.getString(KEY_NSP_URI, null)
         val name = prefs.getString(KEY_NSP_NAME, null)
         if (uriText.isNullOrBlank() || name.isNullOrBlank()) {
-            return "No NSP selected."
+            return "No game container selected."
         }
         return try {
             val uri = Uri.parse(uriText)
             formatNspDescription(name, queryFileSize(uri))
         } catch (_: Exception) {
-            "A saved NSP selection is no longer available. Select it again."
+            "Saved game selection is unavailable. Select it again."
         }
     }
 
     private fun formatNspDescription(name: String, size: Long?): String {
         val sizeText = size?.let { String.format("%.2f GB", it / 1_000_000_000.0) } ?: "size unavailable"
-        return "Selected NSP: $name\nFile size: $sizeText\nAccess: Android document permission saved when supported."
+        return "Selected game: $name\nFile size: $sizeText\nAccess: Android document permission saved when supported."
     }
 
     private fun refreshReport() {

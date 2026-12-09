@@ -297,3 +297,43 @@ if n != 1:
 emulation.write_text(emulation_text, encoding="utf-8")
 
 print("Nubecita overlay applied: cloud branding, gear-only action row, 3 settings categories, FPS-only HUD, update checks disabled.")
+
+
+# Purple Nubecita palette replaces citrus yellow accents in both day/night resource sets.
+for palette_file in (
+    app / "src/main/res/values/lemon_colors.xml",
+    app / "src/main/res/values-night/lemon_colors.xml",
+):
+    if palette_file.is_file():
+        palette_text = palette_file.read_text(encoding="utf-8")
+        palette_values = {
+            "lemon_primary": "#B79AFF",
+            "lemon_primary_variant": "#8B68E8",
+            "lemon_secondary": "#A78BFA",
+            "lemon_secondary_variant": "#7656C8",
+            "lemon_accent_purple": "#B79AFF",
+            "lemon_glow_pink": "#80B79AFF",
+            "lemon_button_primary_bg": "#B79AFF",
+            "lemon_button_secondary_border": "#7656C8",
+            "lemon_border_gradient_start": "#B79AFF",
+            "lemon_border_gradient_end": "#7656C8",
+            "lemon_primary_transparent": "#05B79AFF",
+            "lemon_secondary_transparent": "#057656C8",
+        }
+        for color_name, color_value in palette_values.items():
+            palette_text, replaced = re.subn(
+                r'(<color\\s+name=["\\']' + re.escape(color_name) + r'["\\'][^>]*>).*?(</color>)',
+                lambda m, v=color_value: m.group(1) + v + m.group(2),
+                palette_text, count=1
+            )
+        palette_file.write_text(palette_text, encoding="utf-8")
+
+# Remove visible product branding "Lemon" from string values while preserving identifiers and legal notices.
+strings_text = strings.read_text(encoding="utf-8")
+strings_text = re.sub(
+    r'(<string\\b[^>]*>)(.*?)(</string>)',
+    lambda m: m.group(1) + re.sub(r'(?i)\\bLemon\\b', 'Nubecita', m.group(2)) + m.group(3),
+    strings_text, flags=re.DOTALL
+)
+strings.write_text(strings_text, encoding="utf-8")
+print("Nubecita purple palette and visible branding applied.")

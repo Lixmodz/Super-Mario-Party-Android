@@ -29,7 +29,7 @@ const SmpRuntimeApiV1* resolveApi(void* handle) {
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_lixmodz_supermariaparty_MainActivity_nativeRuntimeLaunch(
+Java_com_lixmodz_supermarioparty_MainActivity_nativeRuntimeLaunch(
         JNIEnv* env, jobject, jstring uriValue, jobject surfaceValue) {
     if (!uriValue || !surfaceValue) return message(env, "Launch request is missing the NSP URI or render surface.");
     const char* uri = env->GetStringUTFChars(uriValue, nullptr);
@@ -120,7 +120,7 @@ Java_com_lixmodz_supermariaparty_MainActivity_nativeRuntimeLaunch(
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_lixmodz_supermariaparty_MainActivity_nativeRuntimeStop(JNIEnv*, jobject) {
+Java_com_lixmodz_supermarioparty_MainActivity_nativeRuntimeStop(JNIEnv*, jobject) {
     const SmpRuntimeApiV1* api = nullptr;
     {
         std::lock_guard<std::mutex> lock(runtimeMutex);

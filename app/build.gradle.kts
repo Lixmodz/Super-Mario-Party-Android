@@ -1,3 +1,5 @@
+val nubeNativeRoot = project.findProperty("nubeNativeRoot")?.toString() ?: ""
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -21,6 +23,7 @@ android {
         externalNativeBuild {
             cmake {
                 cppFlags += "-std=c++17"
+                arguments += "-DNUBE_NATIVE_ROOT=$nubeNativeRoot"
             }
         }
     }

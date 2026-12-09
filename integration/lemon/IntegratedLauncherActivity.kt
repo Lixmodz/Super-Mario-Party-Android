@@ -215,6 +215,8 @@ class IntegratedLauncherActivity : Activity() {
         text = label
         isAllCaps = false
         textSize = 15f
+        backgroundTintList = ColorStateList.valueOf(Color.rgb(183, 154, 255))
+        setTextColor(Color.rgb(25, 15, 40))
         setOnClickListener { action() }
     }
 

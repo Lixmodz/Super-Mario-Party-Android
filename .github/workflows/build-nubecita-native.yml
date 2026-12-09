@@ -60,8 +60,10 @@ jobs:
           cmake --build build-nube --parallel 2
           HOST="$(find build-nube -type f -name "libnxhost*.so" -size +0c -print -quit)"
           test -n "$HOST"
-          llvm-nm -D --defined-only "$HOST" | grep -E " nxhost_main$"
-          llvm-nm -D --defined-only "$HOST" | grep -E " nxhost_set_window$"
+          LLVM_NM="$ANDROID_NDK_ROOT/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          test -x "$LLVM_NM"
+          "$LLVM_NM" -D --defined-only "$HOST" | grep -E " nxhost_main$"
+          "$LLVM_NM" -D --defined-only "$HOST" | grep -E " nxhost_set_window$"
           echo "Validated exports in $HOST"
 
       - name: Stage ARM64 host artifact

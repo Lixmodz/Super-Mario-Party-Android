@@ -4,6 +4,7 @@ project(smp_native)
 # Optional upstream NSP/XCI -> .nup importer. CI supplies a pinned Nube-native checkout.
 if(NUBE_NATIVE_ROOT AND EXISTS "${NUBE_NATIVE_ROOT}/dm/peanuts/import/CMakeLists.txt")
     add_subdirectory(${NUBE_NATIVE_ROOT}/dm/peanuts/import ${CMAKE_CURRENT_BINARY_DIR}/nximport)
+    target_sources(nximport PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/nubecita_nup_verify_jni.c)
 else()
     message(WARNING "NUBE_NATIVE_ROOT is unset; NSP/XCI package importer will not be built.")
 endif()

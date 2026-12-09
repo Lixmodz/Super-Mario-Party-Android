@@ -46,7 +46,7 @@ jstring result(JNIEnv *env, const char *s) { return env->NewStringUTF(s); }
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_lixmodz_supermariaparty_MainActivity_nativeHostStart(
+Java_com_lixmodz_supermarioparty_MainActivity_nativeHostStart(
         JNIEnv *env, jobject, jstring libraryValue, jstring packValue, jobject surfaceValue) {
     UtfChars library(env, libraryValue), pack(env, packValue);
     if (!library.chars || !pack.chars) return result(env, "Missing host library path or prepared pack directory.");
@@ -92,7 +92,7 @@ Java_com_lixmodz_supermariaparty_MainActivity_nativeHostStart(
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_lixmodz_supermariaparty_MainActivity_nativeHostSetWindow(
+Java_com_lixmodz_supermarioparty_MainActivity_nativeHostSetWindow(
         JNIEnv *env, jobject, jobject surfaceValue) {
     std::lock_guard<std::mutex> lock(hostMutex);
     if (!hostSetWindow) return result(env, "Native host is not loaded.");
@@ -104,7 +104,7 @@ Java_com_lixmodz_supermariaparty_MainActivity_nativeHostSetWindow(
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_com_lixmodz_supermariaparty_MainActivity_nativeHostLifecycle(
+Java_com_lixmodz_supermarioparty_MainActivity_nativeHostLifecycle(
         JNIEnv *env, jobject, jint event) {
     if (event < 0 || event > 5) return result(env, "Invalid lifecycle event.");
     std::lock_guard<std::mutex> lock(hostMutex);

@@ -27,6 +27,7 @@ import java.security.MessageDigest
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.ZipInputStream
+import dev.peanuts.importer.Native as NupImporter
 
 class MainActivity : Activity() {
     private external fun nativeStatus(): String
@@ -54,10 +55,12 @@ class MainActivity : Activity() {
         private const val REQUEST_OPEN_NSP = 4101
         private const val REQUEST_OPEN_DRIVER_ZIP = 4102
         private const val REQUEST_OPEN_DRIVER_SO = 4103
+        private const val REQUEST_OPEN_PROD_KEYS = 4104
         private const val PREFS_NAME = "game_selection"
         private const val KEY_NSP_URI = "selected_nsp_uri"
         private const val KEY_NSP_NAME = "selected_nsp_name"
         private const val KEY_NSP_STAGED_PATH = "selected_nsp_staged_path"
+        private const val KEY_PROD_KEYS_PATH = "prod_keys_private_path"
         private const val DRIVER_PREFS = "driver_imports"
         private const val MAX_DRIVER_BYTES = 128L * 1024L * 1024L
         private const val MAX_ZIP_BYTES = 256L * 1024L * 1024L
@@ -144,6 +147,15 @@ class MainActivity : Activity() {
         content.addView(Button(this).apply {
             text = "Verify staged game copy"
             setOnClickListener { verifyStagedGameCopy() }
+        })
+
+        content.addView(Button(this).apply {
+            text = "Import my own prod.keys"
+            setOnClickListener { openProdKeysPicker() }
+        })
+        content.addView(Button(this).apply {
+            text = "Build NUBECITA .nup package"
+            setOnClickListener { buildNupPackage() }
         })
         nspAnalysisView = TextView(this).apply {
             textSize = 13f
@@ -435,6 +447,142 @@ class MainActivity : Activity() {
         }.start()
     }
 
+    private fun openProdKeysPicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, REQUEST_OPEN_PROD_KEYS)
+    }
+
+    // Stores only the user's own key file in app-private storage; it is never bundled in the APK.
+    private fun importProdKeysDocument(uri: Uri) {
+        gameRuntimeStatusView.text = "Copying user-provided prod.keys into private storage…"
+        Thread {
+            val status = try {
+                val name = queryDisplayName(uri) ?: "prod.keys"
+                require(name.equals("prod.keys", ignoreCase = true)) { "Choose the file named prod.keys." }
+                val dir = File(filesDir, "keys")
+                if (!dir.exists() && !dir.mkdirs()) throw IllegalStateException("Could not create private key storage.")
+                val temp = File(dir, "prod.keys.partial")
+                val target = File(dir, "prod.keys")
+                var count = 0L
+                try {
+                    contentResolver.openInputStream(uri)?.use { input ->
+                        FileOutputStream(temp).use { output ->
+                            val buffer = ByteArray(16 * 1024)
+                            while (true) {
+                                val n = input.read(buffer)
+                                if (n < 0) break
+                                count += n
+                                require(count <= 8L * 1024L * 1024L) { "prod.keys exceeds the 8 MB safety limit." }
+                                output.write(buffer, 0, n)
+                            }
+                            output.fd.sync()
+                        }
+                    } ?: throw IllegalStateException("Android could not open prod.keys.")
+                    require(count > 0L) { "prod.keys is empty." }
+                    if (target.exists() && !target.delete()) throw IllegalStateException("Could not replace the previous private key file.")
+                    if (!temp.renameTo(target)) throw IllegalStateException("Could not finalize the private key copy.")
+                } catch (e: Exception) {
+                    temp.delete()
+                    throw e
+                }
+                getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                    .putString(KEY_PROD_KEYS_PATH, target.absolutePath).apply()
+                "User key file copied privately ($count bytes). It is not included in the APK."
+            } catch (e: Exception) {
+                "Key import failed: ${e.message ?: e.javaClass.simpleName}"
+            }
+            runOnUiThread { gameRuntimeStatusView.text = status }
+        }.start()
+    }
+
+    private fun buildNupPackage() {
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val stagedPath = prefs.getString(KEY_NSP_STAGED_PATH, null)
+        val keysPath = prefs.getString(KEY_PROD_KEYS_PATH, null)
+        if (stagedPath.isNullOrBlank() || keysPath.isNullOrBlank()) {
+            gameRuntimeStatusView.text = "First copy the game privately and import your own prod.keys."
+            return
+        }
+        playButton.isEnabled = false
+        gameRuntimeStatusView.text = "Validating staged game and user keys…"
+        Thread {
+            val status = try {
+                val importDir = File(filesDir, "imports").canonicalFile
+                val game = File(stagedPath).canonicalFile
+                require(game.parentFile == importDir && game.isFile) { "Staged game file is missing or outside private storage." }
+                val manifestFile = File(importDir, game.name + ".json")
+                require(manifestFile.isFile) { "Staged game manifest is missing." }
+                val manifest = org.json.JSONObject(manifestFile.readText(Charsets.UTF_8))
+                require(manifest.optString("schema") == "nubecita.staged-game.v1" &&
+                    manifest.optString("file") == game.name &&
+                    manifest.optString("target_title_id") == "01006FE013472000" &&
+                    manifest.optString("state") == "copied_pending_import") { "Staged game manifest is invalid." }
+                val expectedSize = manifest.getLong("size_bytes")
+                require(game.length() == expectedSize && expectedSize > 0L) { "Staged game size changed." }
+                val digest = MessageDigest.getInstance("SHA-256")
+                FileInputStream(game).use { input ->
+                    val buffer = ByteArray(1024 * 1024)
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        digest.update(buffer, 0, n)
+                    }
+                }
+                val actualHash = digest.digest().joinToString("") { b -> "%02x".format(b.toInt() and 0xff) }
+                require(actualHash.equals(manifest.getString("sha256"), true)) { "Staged game SHA-256 does not match." }
+                val keyFile = File(keysPath).canonicalFile
+                require(keyFile.parentFile == File(filesDir, "keys").canonicalFile && keyFile.isFile && keyFile.length() in 1..(8L * 1024L * 1024L)) {
+                    "Private prod.keys file is missing or invalid."
+                }
+                val keyResult = NupImporter.keys(keyFile.absolutePath)
+                require(keyResult == 0) { NupImporter.lastError().ifBlank { "The importer rejected prod.keys (code $keyResult)." } }
+                val probeText = NupImporter.probe(game.absolutePath)
+                val probe = org.json.JSONArray(probeText ?: "[]")
+                var matchingTitle = false
+                for (i in 0 until probe.length()) {
+                    val item = probe.getJSONObject(i)
+                    if (item.optString("app_id").equals("01006FE013472000", true) ||
+                        item.optString("title_id").equals("01006FE013472000", true)) matchingTitle = true
+                }
+                require(matchingTitle) { "The selected container does not expose the target title ID 01006FE013472000 with these keys." }
+                val packageDir = File(filesDir, "packages")
+                if (!packageDir.exists() && !packageDir.mkdirs()) throw IllegalStateException("Could not create private package storage.")
+                val output = File(packageDir, "01006FE013472000_${System.currentTimeMillis()}.nup")
+                runOnUiThread { gameRuntimeStatusView.text = "Preparing .nup package…"; }
+                NupImporter.cancel(false)
+                val code = NupImporter.writeNup(
+                    output.absolutePath,
+                    arrayOf(game.absolutePath),
+                    "01006FE013472000",
+                    -1L,
+                    emptyArray(),
+                    NupImporter.Progress { step, done, total ->
+                        runOnUiThread {
+                            val progress = if (total > 0L) " ${(done * 100L / total).coerceIn(0L, 100L)}%" else ""
+                            gameRuntimeStatusView.text = "NUBECITA import: $step$progress"
+                        }
+                    }
+                )
+                require(code == 0 && output.isFile && output.length() > 0L) {
+                    output.delete()
+                    NupImporter.lastError().ifBlank { "Native importer failed with code $code." }
+                }
+                "NUBECITA package created: ${output.name} (${output.length() / (1024 * 1024)} MiB). Package validation and host launch integration remain next."
+            } catch (e: Throwable) {
+                "NUBECITA import failed safely: ${e.message ?: e.javaClass.simpleName}"
+            }
+            runOnUiThread {
+                gameRuntimeStatusView.text = status
+                playButton.isEnabled = hasSelectedNsp()
+            }
+        }.start()
+    }
+
     private fun openDriverPicker(zip: Boolean) {
         val request = if (zip) REQUEST_OPEN_DRIVER_ZIP else REQUEST_OPEN_DRIVER_SO
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -461,6 +609,11 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (resultCode != RESULT_OK) return
 
+        if (requestCode == REQUEST_OPEN_PROD_KEYS) {
+            val keyUri = data?.data ?: return
+            importProdKeysDocument(keyUri)
+            return
+        }
         if (requestCode == REQUEST_OPEN_DRIVER_ZIP || requestCode == REQUEST_OPEN_DRIVER_SO) {
             val driverUri = data?.data ?: return
             importDriverDocument(driverUri, requestCode == REQUEST_OPEN_DRIVER_ZIP)

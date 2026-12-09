@@ -67,7 +67,9 @@ jobs:
       - name: Stage ARM64 host artifact
         run: |
           mkdir -p output
-          find build-nube -type f -name "libnxhost*.so" -size +0c -exec cp {} output/ \;
+          HOST="$(find build-nube -type f -name "libnxhost*.so" -size +0c -print -quit)"
+          test -n "$HOST"
+          cp "$HOST" output/libnxhost_"$TITLE_ID".so
           test -s output/libnxhost_"$TITLE_ID".so
 
       - name: Upload native host (not an APK)

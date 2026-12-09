@@ -1,0 +1,7 @@
+# Reproducible upstream source pin for NUBECITA Native.
+# This is source code only; no game dumps, keys, firmware, profiles requiring private
+# game data, or generated per-game packages are stored in this repository.
+UPSTREAM_REPOSITORY=https://github.com/igawa6/peanuts-native.git
+UPSTREAM_COMMIT=663e598b3c9381410eae6ba66be1afe7dbf587ce
+UPSTREAM_VERSION=0.1.11
+UPSTREAM_LICENSE=MIT-with-GPL-3.0-or-later-components

@@ -201,7 +201,7 @@ class MainActivity : Activity() {
             }
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
                 renderStatusView.text = renderStatusView.text.toString() +
-                    "\\nSurface dimensions: ${width} × ${height}px"
+                    "\nSurface dimensions: ${width} × ${height}px"
             }
             override fun surfaceDestroyed(holder: SurfaceHolder) {
                 nativeHostSetWindow(null)
@@ -374,7 +374,7 @@ class MainActivity : Activity() {
                 }
                 if (!manifestTemp.renameTo(manifestFile)) throw IllegalStateException("Could not finalize the import manifest.")
                 prefs.edit().putString(KEY_NSP_STAGED_PATH, target.absolutePath).apply()
-                "Private copy verified: ${target.name} (${copied / (1024 * 1024)} MiB)\\nSHA-256: $sha256\\nManifest saved. Native import/preparation is still required."
+                "Private copy verified: ${target.name} (${copied / (1024 * 1024)} MiB)\nSHA-256: $sha256\nManifest saved. Native import/preparation is still required."
             } catch (e: Exception) {
                 temporary?.delete()
                 stagedTarget?.delete()
@@ -424,7 +424,7 @@ class MainActivity : Activity() {
                 }
                 val actualHash = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
                 require(actualHash.equals(manifest.getString("sha256"), ignoreCase = true)) { "SHA-256 mismatch: staged file changed or is damaged." }
-                "Staged file verified\\nSize: $expectedSize bytes\\nSHA-256: $actualHash\\nState: copied; native import is still pending."
+                "Staged file verified\nSize: $expectedSize bytes\nSHA-256: $actualHash\nState: copied; native import is still pending."
             } catch (e: Exception) {
                 "Staged-file verification failed: ${e.message ?: e.javaClass.simpleName}"
             }
@@ -641,7 +641,7 @@ class MainActivity : Activity() {
                             require(fileSize >= 0x104L) { "File is too small to contain an XCI header." }
                             val xciMagic = String(readAt(channel, 0x100L, 4), Charsets.US_ASCII)
                             require(xciMagic == "HEAD") { "XCI header signature HEAD was not found at offset 0x100." }
-                            "XCI container header: VALID\\nFile size: " + String.format("%.2f GB", fileSize / 1_000_000_000.0) + "\\nMetadata check only: partitions are not decrypted, prepared, or launched."
+                            "XCI container header: VALID\nFile size: " + String.format("%.2f GB", fileSize / 1_000_000_000.0) + "\nMetadata check only: partitions are not decrypted, prepared, or launched."
                         } else {
                         require(fileSize >= 16L) { "File is too small to contain a PFS0 header." }
                         val header = ByteBuffer.wrap(readAt(channel, 0L, 16)).order(ByteOrder.LITTLE_ENDIAN)

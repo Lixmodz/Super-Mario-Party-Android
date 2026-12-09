@@ -77,7 +77,7 @@ jobs:
       - name: Upload native host (not an APK)
         uses: actions/upload-artifact@v4
         with:
-          name: nubecita-native-arm64-host-$TITLE_ID
+          name: nubecita-native-arm64-host-01006FE013472000
           path: output/*.so
           if-no-files-found: error
           retention-days: 14

@@ -574,3 +574,32 @@ for user_strings in (
         user_strings.write_text(text_value, encoding="utf-8")
 
 print("Nubecita refinements applied: bundled driver removed, yellow accents changed to purple, launcher picker moved to JUGAR, Lemon labels renamed.")
+
+
+# Keep the launcher identity consistent and localize the driver-import welcome label.
+for user_strings in (
+    app / "src/main/res/values/strings.xml",
+    app / "src/main/res/values-es/strings.xml",
+):
+    if user_strings.is_file():
+        text_value = user_strings.read_text(encoding="utf-8")
+        text_value = re.sub(
+            r'(<string\s+name="app_name"[^>]*>).*?(</string>)',
+            r'\1NUBECITA\2',
+            text_value,
+            count=1,
+            flags=re.DOTALL
+        )
+        driver_label = (
+            "Importa tu propio controlador de GPU"
+            if user_strings.parent.name == "values-es"
+            else "Import your own GPU driver"
+        )
+        text_value = re.sub(
+            r'(<string\s+name="lemon_welcome_feature_driver"[^>]*>).*?(</string>)',
+            lambda m, label=driver_label: m.group(1) + label + m.group(2),
+            text_value,
+            count=1,
+            flags=re.DOTALL
+        )
+        user_strings.write_text(text_value, encoding="utf-8")

@@ -297,30 +297,83 @@ class MainActivity : Activity() {
             gameRuntimeStatusView.text = "Select an NSP or XCI first."
             return
         }
-        val uriText = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .getString(KEY_NSP_URI, null)
-        if (uriText.isNullOrBlank() || !uriText.startsWith("content://")) {
-            gameRuntimeStatusView.text = "Saved NSP permission unavailable. Select the file again."
-            return
-        }
         val surface = runtimeSurface
         if (surface == null || !surface.isValid) {
             gameRuntimeStatusView.text = "In-app render surface is not ready."
             return
         }
+
+        // JUGAR now targets the real ARM64 host only. A raw NSP/XCI or .nup is
+        // never passed as if it were the host's prepared Android pack.
+        val preparedDir = File(filesDir, "prepared/01006FE013472000")
+        val hostLibrary = File(applicationInfo.nativeLibraryDir, "libnxhost_01006FE013472000.so")
+        val validation = validatePreparedPack(preparedDir)
+        if (validation != null) {
+            gameRuntimeStatusView.text = validation
+            return
+        }
+        if (!hostLibrary.isFile) {
+            gameRuntimeStatusView.text =
+                "Prepared pack found, but the ARM64 host library is not packaged in this APK yet."
+            return
+        }
+
         playButton.isEnabled = false
-        gameRuntimeStatusView.text = "Checking the built-in native runtime…"
+        gameRuntimeStatusView.text = "Starting NUBECITA Native host…"
         Thread {
             val result = try {
-                nativeRuntimeLaunch(uriText, surface)
-            } catch (e: Exception) {
-                "Native launch request failed safely: ${e.message ?: e.javaClass.simpleName}"
+                nativeHostStart(hostLibrary.absolutePath, preparedDir.absolutePath, surface)
+            } catch (e: Throwable) {
+                "Native host start failed safely: ${e.message ?: e.javaClass.simpleName}"
             }
             runOnUiThread {
                 gameRuntimeStatusView.text = result
                 playButton.isEnabled = hasSelectedNsp()
             }
         }.start()
+    }
+
+    /**
+     * Checks the on-device pack contract used by Nube-native's Pack reader.
+     * This validates structure only; it does not rewrite code or build shaders.
+     */
+    private fun validatePreparedPack(dir: File): String? {
+        return try {
+            val root = dir.canonicalFile
+            val expectedRoot = File(filesDir, "prepared/01006FE013472000").canonicalFile
+            require(root == expectedRoot && root.isDirectory) {
+                "No prepared native pack exists yet. Importing an NSP/XCI into .nup is not the same as preparing it for execution."
+            }
+            val manifest = File(root, "pack.tsv")
+            require(manifest.isFile) { "Prepared pack is missing pack.tsv." }
+            val rows = LinkedHashMap<String, String>()
+            manifest.readLines(Charsets.UTF_8).forEach { line ->
+                val split = line.split('\t', limit = 2)
+                if (split.size == 2) rows.putIfAbsent(split[0], split[1])
+            }
+            require(rows["format"] == "1" && rows["target"] == "android") {
+                "Pack format or target is not supported by this Android host."
+            }
+            require(rows["title_id"].equals("01006FE013472000", ignoreCase = true)) {
+                "Prepared pack belongs to a different game."
+            }
+            val modules = rows["modules"]?.trim()?.split(Regex("\\s+"))?.filter { it.isNotBlank() }
+                ?: emptyList()
+            require(modules.isNotEmpty() && modules.all { it.matches(Regex("[A-Za-z0-9_]+")) }) {
+                "Prepared pack has no valid module list."
+            }
+            for (module in modules) {
+                require(File(root, "$module.patched.bin").isFile) {
+                    "Prepared pack is incomplete: missing $module.patched.bin."
+                }
+                require(File(root, "$module.android.key").isFile) {
+                    "Prepared pack rewrite is incomplete: missing $module.android.key."
+                }
+            }
+            null
+        } catch (e: Throwable) {
+            "NUBECITA Native is not ready: ${e.message ?: e.javaClass.simpleName}"
+        }
     }
 
     // Copies the SAF document into app-private storage for a later native import step.

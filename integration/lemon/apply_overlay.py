@@ -80,3 +80,51 @@ if "IntegratedLauncherActivity" not in manifest.read_text():
 if not launcher_dst.is_file():
     raise SystemExit("Overlay verification failed: Kotlin launcher was not copied.")
 print("Integrated launcher overlay applied and verified.")
+
+
+# Simplify Lemon's first-run welcome screen to the requested minimal greeting.
+welcome_dst = app / "src/main/java/dev/lemon/lemon_emu/ui/modern/ModernWelcomeScreen.kt"
+if not welcome_dst.is_file():
+    raise SystemExit("Pinned Lemon ModernWelcomeScreen.kt was not found.")
+welcome_dst.write_text("""// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.lemon.lemon_emu.ui.modern
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@androidx.compose.runtime.Composable
+fun ModernWelcomeScreen(onStart: () -> Unit) {
+    Box(
+        modifier = Modifier.fillMaxSize().background(LemonColors.Background),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            BasicText(
+                text = "Bienvenido",
+                style = LemonType.Display.copy(fontSize = 34.sp, textAlign = TextAlign.Center)
+            )
+            Spacer(Modifier.height(36.dp))
+            LemonButton(
+                text = "Empezar",
+                primary = true,
+                height = 56.dp,
+                modifier = Modifier.width(320.dp),
+                onClick = onStart
+            )
+        }
+    }
+}
+""", encoding="utf-8")
+print("Minimal welcome screen overlay applied.")

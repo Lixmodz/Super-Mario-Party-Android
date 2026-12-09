@@ -85,13 +85,13 @@ class MainActivity : Activity() {
 
         content.addView(TextView(this).apply {
             textSize = 15f
-            text = "Developer build • Milestone 5 — title profile and compatibility research"
+            text = "NUBECITA Native • Stage 9 — prepared-pack validation and ARM64 host gate"
             setPadding(0, 8, 0, 20)
         })
 
         content.addView(TextView(this).apply {
             textSize = 14f
-            text = "Target: Mario Party Superstars (Nintendo Switch)\nTitle ID: 01006FE013472000\nEngine: NintendoWare Bezel Engine 1.55 • Graphics: NVN"
+            text = "Target: Mario Party Superstars (Nintendo Switch)\nTitle ID: 01006FE013472000\nEngine: NintendoWare Bezel Engine 1.55 • Graphics: NVN\nJUGAR accepts only a validated Android pack and the matching ARM64 host."
             setPadding(0, 0, 0, 18)
         })
 

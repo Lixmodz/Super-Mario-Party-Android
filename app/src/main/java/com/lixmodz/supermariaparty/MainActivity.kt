@@ -572,7 +572,12 @@ class MainActivity : Activity() {
                     output.delete()
                     NupImporter.lastError().ifBlank { "Native importer failed with code $code." }
                 }
-                "NUBECITA package created: ${output.name} (${output.length() / (1024 * 1024)} MiB). Package validation and host launch integration remain next."
+                val verifyCode = NupImporter.verifyNup(output.absolutePath)
+                require(verifyCode == 0) {
+                    output.delete()
+                    NupImporter.lastError().ifBlank { "NUP integrity verification failed with code $verifyCode." }
+                }
+                "NUBECITA package created and verified: ${output.name} (${output.length() / (1024 * 1024)} MiB). It is an import package, not yet a playable prepared pack."
             } catch (e: Throwable) {
                 "NUBECITA import failed safely: ${e.message ?: e.javaClass.simpleName}"
             }

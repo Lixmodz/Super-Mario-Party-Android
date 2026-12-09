@@ -235,12 +235,12 @@ main_activity = app / "src/main/java/dev/lemon/lemon_emu/ui/main/MainActivity.kt
 main_text = main_activity.read_text(encoding="utf-8")
 main_text, n = re.subn(
     r'\s*if \(NativeLibrary\.isUpdateCheckerEnabled\(\) &&\s*BooleanSetting\.ENABLE_UPDATE_CHECKS\.getBoolean\(\)\s*\) \{\s*checkForUpdates\(\)\s*\}',
-    '\\n            // App update checks intentionally disabled in Nubecita.\\n',
+    '\n            // App update checks intentionally disabled in Nubecita.\n',
     main_text, count=1, flags=re.DOTALL
 )
 if n != 1:
     raise SystemExit("Could not disable the automatic app-update check.")
-main_text = main_text.replace("        showPendingUpdate()\\n", "")
+main_text = main_text.replace("        showPendingUpdate()\n", "")
 main_activity.write_text(main_text, encoding="utf-8")
 
 # Game HUD: display only Nubecita branding and the live FPS number; no frametime/RAM/battery/GPU extras.
@@ -322,7 +322,7 @@ for palette_file in (
         }
         for color_name, color_value in palette_values.items():
             palette_text, replaced = re.subn(
-                r'(<color\\s+name=["\\']' + re.escape(color_name) + r'["\\'][^>]*>).*?(</color>)',
+                r'(<color\s+name=["\']' + re.escape(color_name) + r'["\'][^>]*>).*?(</color>)',
                 lambda m, v=color_value: m.group(1) + v + m.group(2),
                 palette_text, count=1
             )
@@ -331,8 +331,8 @@ for palette_file in (
 # Remove visible product branding "Lemon" from string values while preserving identifiers and legal notices.
 strings_text = strings.read_text(encoding="utf-8")
 strings_text = re.sub(
-    r'(<string\\b[^>]*>)(.*?)(</string>)',
-    lambda m: m.group(1) + re.sub(r'(?i)\\bLemon\\b', 'Nubecita', m.group(2)) + m.group(3),
+    r'(<string\b[^>]*>)(.*?)(</string>)',
+    lambda m: m.group(1) + re.sub(r'(?i)\bLemon\b', 'Nubecita', m.group(2)) + m.group(3),
     strings_text, flags=re.DOTALL
 )
 strings.write_text(strings_text, encoding="utf-8")
@@ -344,8 +344,8 @@ menu_xml = app / "src/main/res/menu/menu_in_game.xml"
 menu_text = menu_xml.read_text(encoding="utf-8")
 if "menu_import_driver" not in menu_text:
     menu_text = menu_text.replace(
-        '    <item\\n        android:id="@+id/menu_exit"',
-        '    <item\\n        android:id="@+id/menu_import_driver"\\n        android:icon="@drawable/ic_settings"\\n        android:title="Importar driver (ZIP / .so)" />\\n\\n    <item\\n        android:id="@+id/menu_exit"',
+        '    <item\n        android:id="@+id/menu_exit"',
+        '    <item\n        android:id="@+id/menu_import_driver"\n        android:icon="@drawable/ic_settings"\n        android:title="Importar driver (ZIP / .so)" />\n\n    <item\n        android:id="@+id/menu_exit"',
         1
     )
 menu_xml.write_text(menu_text, encoding="utf-8")

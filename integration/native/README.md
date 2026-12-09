@@ -115,3 +115,24 @@ The first upstream source pin is recorded in `upstream.lock`:
 Run `bash integration/native/fetch_and_audit.sh` to fetch that exact revision and verify that the Android launcher, host, on-device packer, ARM64 rewriter, Vulkan shader builder and game-profile tree are present. The `Audit NUBECITA Native upstream` workflow performs this source audit in CI.
 
 **This audit is not an APK integration or a successful Native build.** It deliberately does not package a second app or present placeholder output as playable. The upstream Android project currently builds its own application; combining it with Lemon requires a deliberate Gradle/manifest/JNI merge. Its own Android README also says Vulkan draw calls are not yet implemented in that upstream revision. The remaining integration work is to merge the Native launcher and host into Lemon's application module, stage the on-device packer libraries into the same APK, connect the engine selector, and validate the resulting APK on a physical Adreno device.
+
+## Objetivo inicial: Mario Party Superstars
+
+La revisión del commit fijado de Peanuts Native (`663e598b3c9381410eae6ba66be1afe7dbf587ce`) confirma que **el perfil de Mario Party Superstars ya existe upstream**:
+
+- Title ID: `01006FE013472000`
+- Versión registrada: `1.1.1` (`v131072`)
+- Motor: NintendoWare Bezel Engine 1.55; gráficos NVN.
+- Perfil: `dm/games/01006FE013472000/game.tsv` y su documentación `README.md`.
+
+**Estado real del perfil:** la documentación describe pruebas en macOS (Apple M6), incluyendo el menú, la plaza, un tablero y dos minijuegos. También indica que no se han probado los demás tableros/modos y que la ruta Android no está validada. Que el perfil esté listado no significa que Mario Party Superstars ya funcione en Android ni en NUBECITA.
+
+### Trabajo específico para NUBECITA
+
+1. Importar el perfil upstream exacto, conservando su versión y avisos, sin inventar tablas de shaders ni parches.
+2. Verificar que el empaquetador Android acepte este perfil y el formato de dump que selecciona el usuario.
+3. Compilar y conectar el host Android ARM64/Vulkan real; primero resolver cualquier limitación del backend de dibujo Android.
+4. Ejecutar preparación y arranque en un dispositivo Adreno; recoger logs y comprobar imagen, audio, controles, plaza, tablero y minijuegos.
+5. Solo después de esas pruebas cambiar el estado de Android a compatible. Mientras tanto, mostrarlo como **perfil disponible / Android sin validar**, y conservar Lemon como alternativa.
+
+No se añaden juegos, claves, firmware ni archivos extraídos al repositorio. Los paquetes de preparación se generan localmente a partir de los archivos del propio usuario.

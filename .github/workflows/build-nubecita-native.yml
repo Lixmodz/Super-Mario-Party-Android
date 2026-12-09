@@ -58,7 +58,11 @@ jobs:
       - name: Compile title-specific host
         run: |
           cmake --build build-nube --parallel 2
-          find build-nube -type f -name "libnxhost*.so" -size +0c -print -quit | grep .
+          HOST="$(find build-nube -type f -name "libnxhost*.so" -size +0c -print -quit)"
+          test -n "$HOST"
+          llvm-nm -D --defined-only "$HOST" | grep -E " nxhost_main$"
+          llvm-nm -D --defined-only "$HOST" | grep -E " nxhost_set_window$"
+          echo "Validated exports in $HOST"
 
       - name: Stage ARM64 host artifact
         run: |

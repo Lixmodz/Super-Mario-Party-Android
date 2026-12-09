@@ -346,7 +346,7 @@ class MainActivity : Activity() {
             }
             val manifest = File(root, "pack.tsv")
             require(manifest.isFile) { "Prepared pack is missing pack.tsv." }
-            val rows = LinkedHashMap<String, String>()
+            val rows = mutableMapOf<String, String>()
             manifest.readLines(Charsets.UTF_8).forEach { line ->
                 val split = line.split('\t', limit = 2)
                 if (split.size == 2) rows.putIfAbsent(split[0], split[1])
@@ -354,7 +354,7 @@ class MainActivity : Activity() {
             require(rows["format"] == "1" && rows["target"] == "android") {
                 "Pack format or target is not supported by this Android host."
             }
-            require(rows["title_id"].equals("01006FE013472000", ignoreCase = true)) {
+            require(rows["title_id"]?.equals("01006FE013472000", ignoreCase = true) == true) {
                 "Prepared pack belongs to a different game."
             }
             val modules = rows["modules"]?.trim()?.split(Regex("\\s+"))?.filter { it.isNotBlank() }

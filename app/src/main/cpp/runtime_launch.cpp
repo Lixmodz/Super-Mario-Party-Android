@@ -68,11 +68,11 @@ Java_com_lixmodz_supermariaparty_MainActivity_nativeRuntimeLaunch(
     // launch callback when its readiness check fails.
     char probeDetail[512]{};
     const std::int32_t probeResult = api->probe(probeDetail, sizeof(probeDetail));
-    probeDetail[sizeof(probeDetail) - 1] = '\\0';
+    probeDetail[sizeof(probeDetail) - 1] = '\0';
     if (probeResult != SMP_RUNTIME_OK) {
         char report[768]{};
         std::snprintf(report, sizeof(report),
-            "Backend %s is installed but not ready (probe=%d).\\n%s",
+            "Backend %s is installed but not ready (probe=%d).\n%s",
             api->backend_name(), probeResult,
             probeDetail[0] ? probeDetail : "Backend supplied no readiness details.");
         env->ReleaseStringUTFChars(uriValue, uri);

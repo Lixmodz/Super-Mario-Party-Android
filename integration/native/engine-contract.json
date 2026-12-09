@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "application": "NUBECITA",
+  "package_mode": "single-apk",
+  "engines": {
+    "lemon": {
+      "kind": "traditional-emulation",
+      "required": true,
+      "status": "existing-integration-pending-ci-and-device-validation"
+    },
+    "native": {
+      "kind": "per-game-arm64-recompilation",
+      "required": false,
+      "status": "not-integrated",
+      "pipeline": [
+        "user-content-import",
+        "metadata-and-title-id-scan",
+        "profile-resolution",
+        "arm64-module-rewrite",
+        "shader-translation-to-vulkan",
+        "per-game-package-build",
+        "incremental-cache-validation",
+        "native-host-launch"
+      ],
+      "artifact_manifest_required": [
+        "title_id",
+        "game_version",
+        "profile_version",
+        "input_hashes",
+        "rewriter_version",
+        "shader_translator_version",
+        "package_hash"
+      ],
+      "fallback_engine": "lemon",
+      "never_fake_ready_state": true
+    }
+  },
+  "content_policy": {
+    "bundle_game_dumps": false,
+    "bundle_console_keys": false,
+    "bundle_firmware": false,
+    "user_supplied_content_only": true
+  }
+}

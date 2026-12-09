@@ -70,3 +70,14 @@ Reviewed the pinned companion repository's Android integration notes at commit `
 - Before distributing an integrated APK, record the exact upstream revision, enumerate packaged native libraries, preserve required notices, identify the effective license for the combined binary, and publish corresponding source/offer obligations where required. User-local testing artifacts and public redistribution should be treated separately.
 
 **Stage 26 outcome:** a concrete distribution blocker and an upstream-supported build switch identified. No license conclusion for the combined project is asserted; no APK was rebuilt in this stage.
+
+
+## Stage 27 — License-aware host build configuration
+
+Applied the concrete CI and disclosure changes:
+
+- Android CI now passes `-DNX_LSFG=OFF` to the pinned upstream host CMake build, explicitly excluding the optional Lossless Scaling frame-generation sources.
+- Added `docs/NUBECITA_UPSTREAM_LICENSE_NOTICE.md` explaining that the integrated host remains GPL-3.0-or-later due to other upstream GPL components; disabling LSFG does not make the combined host MIT-only.
+- The notice records the exact pinned upstream revision and the requirement to ship corresponding source and notices with redistributed binaries.
+
+This is a compliance-oriented build adjustment, not a completed legal audit of every app dependency. CI has not yet been confirmed for this commit; no new APK is claimed.

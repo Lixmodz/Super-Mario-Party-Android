@@ -23,6 +23,7 @@ import android.widget.TextView
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.security.MessageDigest
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.zip.ZipInputStream
@@ -319,6 +320,7 @@ class MainActivity : Activity() {
         playButton.isEnabled = false
         Thread {
             var temporary: File? = null
+            var stagedTarget: File? = null
             val status = try {
                 val importDir = File(filesDir, "imports")
                 if (!importDir.exists() && !importDir.mkdirs()) throw IllegalStateException("Could not create private import storage.")
@@ -328,7 +330,9 @@ class MainActivity : Activity() {
                     throw IllegalStateException("Not enough free storage for a safe copy.")
                 val extension = if (name.lowercase().endsWith(".xci")) ".xci" else ".nsp"
                 val target = File(importDir, "game_${System.currentTimeMillis()}$extension")
+                stagedTarget = target
                 temporary = File(importDir, target.name + ".partial")
+                val digest = MessageDigest.getInstance("SHA-256")
                 var copied = 0L
                 contentResolver.openInputStream(uri)?.use { input ->
                     FileOutputStream(temporary!!).use { output ->
@@ -337,6 +341,7 @@ class MainActivity : Activity() {
                             val count = input.read(buffer)
                             if (count < 0) break
                             output.write(buffer, 0, count)
+                            digest.update(buffer, 0, count)
                             copied += count
                         }
                         output.fd.sync()
@@ -345,10 +350,30 @@ class MainActivity : Activity() {
                 if (copied == 0L || (expectedSize > 0L && copied != expectedSize))
                     throw IllegalStateException("Copied size does not match the selected document.")
                 if (!temporary!!.renameTo(target)) throw IllegalStateException("Could not finalize the private game copy.")
+                val sha256 = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+                val manifest = org.json.JSONObject().apply {
+                    put("schema", "nubecita.staged-game.v1")
+                    put("file", target.name)
+                    put("size_bytes", copied)
+                    put("sha256", sha256)
+                    put("source_name", name)
+                    put("container", extension.removePrefix("."))
+                    put("target_title_id", "01006FE013472000")
+                    put("state", "copied_pending_import")
+                }
+                val manifestTemp = File(importDir, target.name + ".json.partial")
+                val manifestFile = File(importDir, target.name + ".json")
+                FileOutputStream(manifestTemp).use { stream ->
+                    stream.write(manifest.toString(2).toByteArray(Charsets.UTF_8))
+                    stream.fd.sync()
+                }
+                if (!manifestTemp.renameTo(manifestFile)) throw IllegalStateException("Could not finalize the import manifest.")
                 prefs.edit().putString(KEY_NSP_STAGED_PATH, target.absolutePath).apply()
-                "Private copy ready: ${target.name} (${copied / (1024 * 1024)} MiB). Native import and preparation are still required."
+                "Private copy verified: ${target.name} (${copied / (1024 * 1024)} MiB)\\nSHA-256: $sha256\\nManifest saved. Native import/preparation is still required."
             } catch (e: Exception) {
                 temporary?.delete()
+                stagedTarget?.delete()
+                stagedTarget?.let { File(it.parentFile, it.name + ".json").delete() }
                 "Private copy failed: ${e.message ?: e.javaClass.simpleName}"
             }
             runOnUiThread {

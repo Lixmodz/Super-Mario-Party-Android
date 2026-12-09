@@ -64,7 +64,8 @@ jobs:
           cmake -S Nube-native/android/host -B build-nube -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake" \
             -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=33 \
-            -DGAME=01006FE013472000
+            -DGAME=01006FE013472000 \\
+            -DNX_LSFG=OFF
           cmake --build build-nube --parallel 2
           HOST="$(find build-nube -type f -name 'libnxhost*.so' -size +0c -print -quit)"
           test -n "$HOST"
@@ -74,6 +75,7 @@ jobs:
           mkdir -p build/nubecita-host/arm64-v8a
           cp "$HOST" build/nubecita-host/arm64-v8a/libnxhost_01006FE013472000.so
           test -s build/nubecita-host/arm64-v8a/libnxhost_01006FE013472000.so
+          # LSFG is intentionally excluded; other upstream components still make this host GPL-3.0-or-later.
 
       - name: Build debug APK with native host
         run: gradle :app:assembleDebug -PnubeNativeRoot="$GITHUB_WORKSPACE/Nube-native" -PnubecitaHostDir="$GITHUB_WORKSPACE/build/nubecita-host" --stacktrace

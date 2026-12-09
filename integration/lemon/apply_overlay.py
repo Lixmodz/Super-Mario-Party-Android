@@ -412,3 +412,165 @@ if "menu_import_driver" not in fragment_text:
     if "menu_import_driver ->" not in fragment_text:
         raise SystemExit("Could not wire driver import into in-game menu listener.")
 print("Driver import is now exposed in the in-game drawer menu.")
+
+
+# Requested Nubecita refinements: no bundled Lemon-Ade driver, purple yellow-theme palette,
+# one-tap game picker from JUGAR, and no visible Lemon product labels.
+bundled_driver_dir = app / "src/mainline/assets/bundled_driver"
+if bundled_driver_dir.exists():
+    shutil.rmtree(bundled_driver_dir)
+
+bundled_driver = app / "src/main/java/dev/lemon/lemon_emu/utils/BundledDriver.kt"
+bundled_driver.write_text("""// SPDX-License-Identifier: GPL-3.0-or-later
+package dev.lemon.lemon_emu.utils
+
+import android.content.Context
+import dev.lemon.lemon_emu.LemonApplication
+import dev.lemon.lemon_emu.features.settings.model.StringSetting
+import java.io.File
+
+/**
+ * Nubecita does not ship or auto-select a bundled GPU driver.
+ * Remove copies left by earlier versions so the GPU driver manager only shows user-installed drivers.
+ */
+object BundledDriver {
+    fun installedPath(context: Context = LemonApplication.appContext): String? = null
+
+    fun onAppStart(context: Context): Boolean {
+        GpuDriverHelper.initializeDirectories()
+        val selectedPath = StringSetting.DRIVER_PATH.getString(needsGlobal = true)
+        var resetSelection = selectedPath.contains("Lemon-Ade", ignoreCase = true)
+        File(GpuDriverHelper.driverStoragePath).listFiles()?.forEach { file ->
+            val metadataName = runCatching {
+                GpuDriverHelper.getMetadataFromZip(file).name.orEmpty()
+            }.getOrDefault("")
+            if (file.name.startsWith("Lemon-Ade", ignoreCase = true) ||
+                metadataName.contains("Lemon-Ade", ignoreCase = true)
+            ) {
+                if (file.absolutePath == selectedPath || file.path == selectedPath) {
+                    resetSelection = true
+                }
+                file.delete()
+            }
+        }
+        if (resetSelection) {
+            StringSetting.DRIVER_PATH.setString("")
+            NativeConfig.saveGlobalConfig()
+        }
+        return false
+    }
+
+    fun onEmulationStarting() = Unit
+    fun onFirstFrame() = Unit
+    fun onEmulationStopped() = Unit
+}
+""", encoding="utf-8")
+
+driver_fetcher = app / "src/main/java/dev/lemon/lemon_emu/fragments/DriverFetcherFragment.kt"
+driver_text = driver_fetcher.read_text(encoding="utf-8")
+driver_text, removed_repo = re.subn(
+    r'\s*// Lemon.s own Turnip build - listed first\.\s*DriverRepo\("Lemon-Ade Turnip", "Ghael-V/Turnip-Lemon-Ade", 0, false, SortMode\.PublishTime\),',
+    '',
+    driver_text,
+    count=1
+)
+driver_text, removed_recommendation = re.subn(
+    r'\s*// Lemon-Ade is only tested on the Adreno 830 so far; other 8xx keep GameHub\.\s*IntRange\(830, 830\) to "Lemon-Ade Latest",',
+    '',
+    driver_text,
+    count=1
+)
+if removed_repo != 1 or removed_recommendation != 1:
+    raise SystemExit("Could not remove the bundled driver source and its Adreno recommendation.")
+driver_fetcher.write_text(driver_text, encoding="utf-8")
+
+# Make the classic Yellow theme use the same lavender/purple values as the Violet theme.
+for palette_file in (
+    app / "src/main/res/values/lemon_colors.xml",
+    app / "src/main/res/values-night/lemon_colors.xml",
+):
+    if palette_file.is_file():
+        palette_text = palette_file.read_text(encoding="utf-8")
+        palette_values = {
+            m.group(1): m.group(2)
+            for m in re.finditer(r'<color\s+name="([^"]+)">([^<]+)</color>', palette_text)
+        }
+        for color_name, color_value in list(palette_values.items()):
+            if color_name.endswith("_yellow"):
+                violet_name = color_name[:-7] + "_violet"
+                violet_value = palette_values.get(violet_name)
+                if violet_value:
+                    palette_text = re.sub(
+                        r'(<color\s+name="' + re.escape(color_name) + r'">).*?(</color>)',
+                        lambda m, value=violet_value: m.group(1) + value + m.group(2),
+                        palette_text,
+                        count=1
+                    )
+        # Legacy Lemon theme accents are purple too, including the older non-Material screens.
+        legacy_values = {
+            "lemon_primary": "#B79AFF",
+            "lemon_primary_variant": "#7656C8",
+            "lemon_secondary": "#A78BFA",
+            "lemon_secondary_variant": "#7656C8",
+        }
+        for color_name, color_value in legacy_values.items():
+            palette_text = re.sub(
+                r'(<color\s+name="' + re.escape(color_name) + r'">).*?(</color>)',
+                lambda m, value=color_value: m.group(1) + value + m.group(2),
+                palette_text,
+                count=1
+            )
+        palette_file.write_text(palette_text, encoding="utf-8")
+
+# The modern Compose interface uses a separate hard-coded yellow accent.
+modern_theme = app / "src/main/java/dev/lemon/lemon_emu/ui/modern/LemonTheme.kt"
+modern_theme_text = modern_theme.read_text(encoding="utf-8")
+modern_theme_text = modern_theme_text.replace(
+    "val Lemon = Color(0xFFFFD43B)",
+    "val Lemon = Color(0xFFB79AFF)"
+).replace(
+    "val OnLemon = Color(0xFF1A1814)",
+    "val OnLemon = Color(0xFF241638)"
+)
+modern_theme.write_text(modern_theme_text, encoding="utf-8")
+
+# Replace the product name only in user-visible string values, not source identifiers or URLs.
+for user_strings in (
+    app / "src/main/res/values/strings.xml",
+    app / "src/main/res/values-es/strings.xml",
+):
+    if user_strings.is_file():
+        text_value = user_strings.read_text(encoding="utf-8")
+        text_value = re.sub(
+            r'(<string\b[^>]*>)(.*?)(</string>)',
+            lambda m: m.group(1) + re.sub(r'(?i)Lemon-Ade', 'controlador GPU', m.group(2)).replace("Lemon", "NUBECITA").replace("lemon", "NUBECITA") + m.group(3),
+            text_value,
+            flags=re.DOTALL
+        )
+        # This build does not bundle a GPU driver; make the welcome copy accurate.
+        text_value = re.sub(
+            r'(<string\s+name="lemon_welcome_feature_driver"[^>]*>).*?(</string>)',
+            r'\1Importa tu propio controlador de GPU\2',
+            text_value,
+            count=1,
+            flags=re.DOTALL
+        )
+        user_strings.write_text(text_value, encoding="utf-8")
+
+# Remove stale bundled-driver references from the localized fallback dialog.
+for user_strings in (
+    app / "src/main/res/values/strings.xml",
+    app / "src/main/res/values-es/strings.xml",
+):
+    if user_strings.is_file():
+        text_value = user_strings.read_text(encoding="utf-8")
+        text_value = re.sub(
+            r'(<string\s+name="bundled_driver_reverted_description"[^>]*>).*?(</string>)',
+            r'\1Se ha vuelto al controlador gráfico del sistema del dispositivo.\2',
+            text_value,
+            count=1,
+            flags=re.DOTALL
+        )
+        user_strings.write_text(text_value, encoding="utf-8")
+
+print("Nubecita refinements applied: bundled driver removed, yellow accents changed to purple, launcher picker moved to JUGAR, Lemon labels renamed.")
